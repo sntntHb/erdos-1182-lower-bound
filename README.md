@@ -1,5 +1,11 @@
 # Erdős Problem #1182 — Unconditional World-Record Lower Bound $F(n) \ge \frac{139}{119}n - O(1) > \frac{7}{6}n$
 
+[![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/erdos-1182-lower-bound/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/erdos-1182-lower-bound/actions/workflows/verify.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24733974.svg)](https://doi.org/10.5281/zenodo.24733974)
+
+- **Zenodo Archive (v1.0.0):** [https://doi.org/10.5281/zenodo.24733974](https://doi.org/10.5281/zenodo.24733974) ([Record 24733974](https://zenodo.org/records/24733974))
+- **Concept DOI (all versions):** [https://doi.org/10.5281/zenodo.24733973](https://doi.org/10.5281/zenodo.24733973)
+
 Formalized in **pure Lean 4 core (`v4.36.0`)** with **zero external imports**, **zero compiler warnings**, and **only standard Lean axioms** (`propext`, `Classical.choice`, `Quot.sound`).
 
 ## Main Theorems Verified in Lean (`Erdos1182LowerBound`)
