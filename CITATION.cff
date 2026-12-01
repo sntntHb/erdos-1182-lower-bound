@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, please cite it using these metadata."
+title: "Improving the Lower Bound on Erdős Problem #1182: F(n) >= (139/119)n - O(1) > (7/6)n in Pure Lean 4"
+authors:
+  - family-names: "Takeyama"
+    given-names: "Keito"
+version: 1.0.0
+date-released: 2026-12-02
+repository-code: "https://github.com/sntntHb/erdos-1182-lower-bound"
+license: MIT
+keywords:
+  - "Erdős Problem #1182"
+  - "Ramsey goodness"
+  - "3-good graphs"
+  - "triangle-free graphs"
+  - "Lean 4"
+  - "formal verification"
