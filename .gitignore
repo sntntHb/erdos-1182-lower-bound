@@ -1,0 +1,8 @@
+*.olean
+*.ilean
+*.c
+*.o
+__pycache__/
+*.pyc
+AuditTmp*.lean
+.lake/

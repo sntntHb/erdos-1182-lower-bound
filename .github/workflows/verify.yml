@@ -1,0 +1,48 @@
+name: Verify Lean 4 Proof & Adversarial Traces
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  lean:
+    name: Pure Lean 4.36.0 Compile & Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install elan & pinned Lean 4 toolchain
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+          TC=$(tr -d ' \t\r\n' < lean-toolchain)
+          "$HOME/.elan/bin/elan" toolchain install "$TC"
+          "$HOME/.elan/bin/elan" default "$TC"
+
+      - name: Static scan, zero-warning build, & nonce-signed axiom audit
+        run: python3 -u audit_lean.py
+
+  python:
+    name: Pure-Stdlib Python Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Run verify_all.py
+        run: python3 -u verify_all.py
