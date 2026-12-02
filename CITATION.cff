@@ -1,12 +1,12 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization, please cite it using these metadata."
-title: "Improving the Lower Bound on Erdős Problem #1182: F(n) >= (139/119)n - O(1) > (7/6)n in Pure Lean 4"
+title: "Improving the Lower Bound on Erdős Problem #1182: F(n) >= (13/11)n - O(1) > (139/119)n > (7/6)n in Pure Lean 4"
 authors:
   - family-names: "Takeyama"
     given-names: "Keito"
-version: 1.0.0
-date-released: 2026-12-02
-doi: 10.5281/zenodo.24733974
+version: 2.0.0
+date-released: 2026-12-03
+doi: 10.5281/zenodo.24733973
 repository-code: "https://github.com/sntntHb/erdos-1182-lower-bound"
 license: MIT
 keywords:

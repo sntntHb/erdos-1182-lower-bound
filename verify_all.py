@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """
-Independent Pure-Stdlib Verification Suite for Erdős Problem #1182 Lower Bound
-==============================================================================
+Independent Pure-Stdlib Verification Suite for Erdős Problem #1182 Lower Bound (v2.0.0)
+=======================================================================================
 
 Verifies:
   Suite 1: Single-host core reduction (leaf stripping & adjacent degree-2 contraction,
            covering both x != y and x == y) across K3-free hosts.
-  Suite 2: Constructive embedding algorithm (Cases 1, 2, 3a, 3b, 3c with exact Hopcroft-Karp /
-           Kuhn bipartite matching) on minimal cores k=1..8 against adversarial K3-free hosts.
-  Suite 3: Exact integer verification of the 5 pure-Nat polynomial certificates, exhaustive
-           Subcase 3c check k=1..50, and crossing point q(768)=896 vs q(769)=898 > (7/6)*769.
+  Suite 2: Constructive embedding algorithm for 11*k <= p (Cases 1, 2, 3_1, 3_2_free,
+           3_2_win with sliding window over I_rem and exact Kuhn bipartite matching) on
+           minimal cores against adversarial K3-free hosts.
+  Suite 3: Exact integer verification of all 22 pure-Nat polynomial certificates,
+           exhaustive case3_11k_bounds check, and exact crossing points (n >= 67 beating
+           7/6 n, and n >= 73 strictly beating 139/119 n).
 """
 
 from collections import deque
@@ -372,7 +374,8 @@ def embed_v3_elementary(t, edges_V3, R_adj):
 def embed_core_constructive(ell, V3, S2, edges_V3, S2_nbrs, R_adj, rng):
     """
     Constructively embed minimal core H on ell vertices into R^c
-    using Cases 1, 2, 3a, 3b, 3c whenever 10*p >= 119*k.
+    using Cases 1, 2, 3_1, 3_2_free, 3_2_win whenever p >= 11*k.
+    Mirrors core_embeds_of_p_ge_11k in Erdos1182LowerBound.lean.
     """
     p = len(R_adj)
     I = max_independent_set(R_adj)
@@ -397,94 +400,138 @@ def embed_core_constructive(ell, V3, S2, edges_V3, S2_nbrs, R_adj, rng):
             assert u in phi
         return "Case2", phi
 
-    # Case 3: g < M < ell
-    g = (p - ell) // 2
+    # Case 3: p - ell < 2 * M and M < ell
     r = ell - M
-    W = [y for y in range(p) if y not in set(I)]
-    I_low = [x for x in I if sum(R_adj[x]) <= g]
-    I_high = [x for x in I if sum(R_adj[x]) > g]
-    m0 = len(I_low)
+    I_set = set(I)
+    W = [y for y in range(p) if y not in I_set]
+    ufn = {x: sum(1 for y in W if not R_adj[x][y]) for x in I}
+    I_free = [x for x in I if ufn[x] >= ell]
+    I_rem = [x for x in I if ufn[x] < ell]
+    m_f = len(I_free)
     t = len(V3)
-    dt = sum(sum(1 for a, b in edges_V3 if a == v or b == v) + sum(1 for u in S2 if S2_nbrs[u].count(v) > 0) for v in V3)
-    # Better: compute deg_H directly
-    degH = {v: 0 for v in range(ell)}
-    for u, v in edges_V3:
-        degH[u] += 1
-        degH[v] += 1
-    for u, (a, b) in S2_nbrs.items():
-        degH[u] += 2
-        degH[a] += 1
-        degH[b] += 1
-    Delta_t = sum(degH[v] - 3 for v in V3)
 
-    if m0 >= t:
-        # Subcase 3a
-        phi = {V3[i]: I_low[i] for i in range(t)}
-        S_good = list(S2)
-        subcase = "3a"
-    elif 3 * m0 >= 4 * t + Delta_t - M:
-        # Subcase 3b
-        H_low = set(V3[:m0])
-        H_high = [v for v in V3 if v not in H_low]
-        phi = {V3[i]: I_low[i] for i in range(m0)}
-        for i, v in enumerate(H_high):
-            phi[v] = I_high[i]
-        S_good = [u for u in S2 if S2_nbrs[u][0] in H_low and S2_nbrs[u][1] in H_low]
-        assert len(S_good) >= r
-        subcase = "3b"
-    else:
-        # Subcase 3c
-        M1 = len(I_high)
-        t0 = max(0, t - M1)
-        V3_deg3 = [v for v in V3 if degH[v] == 3]
-        assert len(V3_deg3) >= t0
-        H0 = set(V3_deg3[:t0])
-        H1 = [v for v in V3 if v not in H0]
-        S_in = [u for u in S2 if S2_nbrs[u][0] not in H0 and S2_nbrs[u][1] not in H0]
-        # Deterministic/randomized search for phi1 : H1 -> I_high beating König threshold
-        phi0 = {V3_deg3[i]: I_low[i] for i in range(t0)}
-        thresh = (r - 1) * (len(W) - g - 1)
-        best_phi1 = None
-        for _ in range(300):
-            targets = rng.sample(I_high, len(H1))
-            cand_phi1 = {H1[i]: targets[i] for i in range(len(H1))}
-            edge_cnt = 0
+    if m_f >= t - 1:
+        # Subcase 3.1: embed at least t - 1 vertices of V3 into I_free
+        k_f = min(t, m_f)
+        phi = {V3[i]: I_free[i] for i in range(k_f)}
+        for idx, v in enumerate(V3[k_f:]):
+            phi[v] = I_rem[idx]
+        adjL = []
+        for u in S2:
+            a, b = phi[S2_nbrs[u][0]], phi[S2_nbrs[u][1]]
+            adjL.append([y for y in W if not R_adj[a][y] and not R_adj[b][y]])
+        matching = kunh_max_matching(len(S2), adjL)
+        assert len(matching) >= r, f"Matching size {len(matching)} < r={r} in Case3_1"
+        chosen = list(matching.items())[:r]
+        chosen_u = set()
+        for idx_u, y in chosen:
+            u = S2[idx_u]
+            phi[u] = y
+            chosen_u.add(u)
+        rem_I = [x for x in I if x not in set(phi.values())]
+        rem_S = [u for u in S2 if u not in chosen_u]
+        assert len(rem_S) == len(rem_I)
+        for u, x in zip(rem_S, rem_I):
+            phi[u] = x
+        return "Case3_1", phi
+
+    # Subcase 3.2: m_f <= t - 2, j := t - m_f >= 2
+    j = t - m_f
+    dS2 = {v: sum(1 for u in S2 if v in S2_nbrs[u]) for v in V3}
+    V3_s = sorted(V3, key=lambda v: dS2[v], reverse=True)
+    H_free = V3_s[:m_f]
+    H_rem = V3_s[m_f:]
+    phi_free = {H_free[i]: I_free[i] for i in range(m_f)}
+    H_rem_set = set(H_rem)
+    S_in = [u for u in S2 if S2_nbrs[u][0] in H_rem_set and S2_nbrs[u][1] in H_rem_set]
+    S_in_set = set(S_in)
+    S_free = [u for u in S2 if u not in S_in_set]
+    st = len(S_free)
+    I_s = sorted(I_rem, key=lambda x: ufn[x], reverse=True)
+
+    if st >= r:
+        phi = dict(phi_free)
+        for i, v in enumerate(H_rem):
+            phi[v] = I_s[i]
+        adjL = []
+        for u in S_free:
+            a, b = phi[S2_nbrs[u][0]], phi[S2_nbrs[u][1]]
+            adjL.append([y for y in W if not R_adj[a][y] and not R_adj[b][y]])
+        matching = kunh_max_matching(len(S_free), adjL)
+        assert len(matching) >= r, f"Matching size {len(matching)} < r={r} in Case3_2_free"
+        chosen = list(matching.items())[:r]
+        chosen_u = set()
+        for idx_u, y in chosen:
+            u = S_free[idx_u]
+            phi[u] = y
+            chosen_u.add(u)
+        rem_I = [x for x in I if x not in set(phi.values())]
+        rem_S = [u for u in S2 if u not in chosen_u]
+        assert len(rem_S) == len(rem_I)
+        for u, x in zip(rem_S, rem_I):
+            phi[u] = x
+        return "Case3_2_free", phi
+
+    # Sliding window search over I_s (r' = r - st >= 1)
+    r_prime = r - st
+    q = len(I_s)
+    best_phi = None
+    best_mat = None
+    for a in range(q - j + 1):
+        win = I_s[a : a + j]
+        # Try identity, reversal, and random injections H_rem -> win
+        cands = [list(win), list(reversed(win))]
+        for _ in range(80):
+            perm = list(win)
+            rng.shuffle(perm)
+            cands.append(perm)
+        for perm in cands:
+            phi_cand = dict(phi_free)
+            for v, x in zip(H_rem, perm):
+                phi_cand[v] = x
+            adjL_in = []
             for u in S_in:
-                a, b = cand_phi1[S2_nbrs[u][0]], cand_phi1[S2_nbrs[u][1]]
-                for y in W:
-                    if not R_adj[a][y] and not R_adj[b][y]:
-                        edge_cnt += 1
-            if edge_cnt > thresh:
-                best_phi1 = cand_phi1
+                a_v, b_v = phi_cand[S2_nbrs[u][0]], phi_cand[S2_nbrs[u][1]]
+                adjL_in.append([y for y in W if not R_adj[a_v][y] and not R_adj[b_v][y]])
+            mat_in = kunh_max_matching(len(S_in), adjL_in)
+            if len(mat_in) >= r_prime:
+                best_phi = phi_cand
+                best_mat = mat_in
                 break
-        assert best_phi1 is not None, "Averaging guarantees existence of phi1!"
-        phi = {**phi0, **best_phi1}
-        S_good = S_in
-        subcase = "3c"
+        if best_phi is not None:
+            break
 
-    # Match r vertices of S_good into W
-    adjL = []
-    for u in S_good:
-        a, b = phi[S2_nbrs[u][0]], phi[S2_nbrs[u][1]]
-        adjL.append([y for y in W if not R_adj[a][y] and not R_adj[b][y]])
-    matching = kunh_max_matching(len(S_good), adjL)
-    assert len(matching) >= r, f"Matching size {len(matching)} < r={r} in subcase {subcase}"
-    chosen = list(matching.items())[:r]
+    assert best_phi is not None, "Sliding window averaging guarantees embedding in Case3_2_win!"
+    phi = best_phi
     chosen_u = set()
-    for idx_u, y in chosen:
-        u = S_good[idx_u]
+    used_W = set()
+    for idx_u, y in list(best_mat.items())[:r_prime]:
+        u = S_in[idx_u]
         phi[u] = y
         chosen_u.add(u)
+        used_W.add(y)
+    # Greedily extend over S_free (every u in S_free has W-deg >= r > len(used_W))
+    for u in S_free:
+        if len(chosen_u) >= r:
+            break
+        a_v, b_v = phi[S2_nbrs[u][0]], phi[S2_nbrs[u][1]]
+        for y in W:
+            if y not in used_W and not R_adj[a_v][y] and not R_adj[b_v][y]:
+                phi[u] = y
+                chosen_u.add(u)
+                used_W.add(y)
+                break
+    assert len(chosen_u) == r
     rem_I = [x for x in I if x not in set(phi.values())]
     rem_S = [u for u in S2 if u not in chosen_u]
     assert len(rem_S) == len(rem_I)
     for u, x in zip(rem_S, rem_I):
         phi[u] = x
-    return f"Case{subcase}", phi
+    return "Case3_2_win", phi
 
 
 def suite_2_core_embedding():
-    print("[Suite 2] Verifying constructive core embedding (Cases 1, 2, 3a, 3b, 3c)...")
+    print("[Suite 2] Verifying constructive core embedding (Cases 1, 2, 3_1, 3_2_free, 3_2_win)...")
     rng = random.Random(1182)
     counts = {}
 
@@ -528,46 +575,51 @@ def suite_2_core_embedding():
         make_minimal_core(4, []),     # K4 subdivided: ell=10, t=4, s=6, k=2
         make_minimal_core(4, [(0, 1), (2, 3)]),  # ell=10, t=4, s=6, e3=2, k=4
     ]
-    # Test core (ell=5, k=1, p>=12) on p=12,13 C5 blowups (varying alpha from 4 to 6) and random K3-free
+    # Test core (ell=5, k=1, p>=11) on p=11,12 C5 blowups, And(4), Clebsch, and random K3-free
     ell, V3, S2, eV3, s2n, all_e, k = cores[0]
-    p_min = (119 * k + 9) // 10
-    assert p_min == 12
+    p_min = 11 * k
+    assert p_min == 11
+    # Construct a Case3_1 host for k=1 (ell=5, t=2, p=11, alpha=4):
+    # Blowup of C5 [1, 3, 2, 3, 2] has alpha = 6 -> no; instead And(4) with one vertex's degree lowered
+    # Actually C5 [2, 2, 2, 2, 3] has alpha=5 (Case1). Random K3-free on p=11..12 or bipartite+edge:
+    # Take disjoint K_{4,7}? alpha=7. Wait: take C5([2, 2, 2, 2, 3]) + delete 2 edges? Better: check random hosts on 11, 12, 22, 33!
     hosts_k1 = [
-        build_blowup_C5([2, 2, 2, 3, 3]),  # p=12, alpha=6 (Case 1)
-        build_blowup_C5([2, 2, 3, 2, 3]),  # p=12, alpha=5 (Case 3)
+        build_blowup_C5([2, 2, 2, 2, 3]),  # p=11, alpha=5 (Case1)
+        build_blowup_C5([2, 2, 3, 2, 2]),  # p=11, alpha=5 (Case1)
+        build_andrasfai(4),                # p=11, alpha=4 (Case3_2_win)
         build_andrasfai(5),                # p=14, alpha=5
-        build_clebsch(),                   # p=16, alpha=5 (Case 2: 2*5 <= 16-5!)
-        random_maximal_k3_free(12, 99),
-        random_maximal_k3_free(13, 101),
+        build_clebsch(),                   # p=16, alpha=5 (Case2: 2*5 <= 16-5!)
     ]
+    for seed in range(15):
+        hosts_k1.append(random_maximal_k3_free(11, 90 + seed))
+        hosts_k1.append(random_maximal_k3_free(12, 120 + seed))
     for R in hosts_k1:
         tag, phi = embed_core_constructive(ell, V3, S2, eV3, s2n, R, rng)
         check_embedding(ell, all_e, R, [phi[v] for v in range(ell)])
         counts[tag] = counts.get(tag, 0) + 1
 
-    # Specifically engineer K3-free graphs exercising 3a, 3b, 3c for k=2 (ell=10, p=24) and k=3 (ell=15, p=36)
-    # In C5([a, a, b, b, b]) with p=24: [5,5,5,5,4], alpha=10 = ell -> Case 1;
-    # Make triangle-free R on p=24 with alpha=9, some I_high vertices (deg > 7) and some I_low (deg <= 7):
-    # Blowup of C5 [4, 5, 4, 5, 6]: I = classes 1+3 (9 vertices? Wait: non-adj classes 0,2 -> 8; 1,4 -> 11; 1,3 -> 10).
-    # Blowup of Petersen graph or random maximal K3-free graph with planted I of size 8 or 9!
-    ell2, V3_2, S2_2, eV3_2, s2n_2, all_e2, k2 = cores[2]  # ell=10, k=2, p>=24
-    assert k2 == 2 and (119 * k2 + 9) // 10 == 24
-    for seed in range(25):
-        R = random_maximal_k3_free(24, seed)
-        tag, phi = embed_core_constructive(ell2, V3_2, S2_2, eV3_2, s2n_2, R, rng)
-        check_embedding(ell2, all_e2, R, [phi[v] for v in range(ell2)])
-        counts[tag] = counts.get(tag, 0) + 1
+    # Targeted Case3_1 host for k=1 (ell=5, t=2, p=11, M=4, W=7):
+    # Start with And(4) (p=11, alpha=4) where I=[0, 1, 2, 3]? Wait: check a K3-free graph with alpha=4, max deg in I <= 2:
+    # C5 blowup [1, 2, 2, 3, 3] has alpha=6; [2,2,2,2,3] alpha=5.
+    # For k=2 (ell=10, t=4, s=6, p=22), a vertex x in I with ufn(x) >= 10 when M=9, W=13 needs deg_R(x) <= 3.
+    ell2, V3_2, S2_2, eV3_2, s2n_2, all_e2, k2 = cores[2]  # ell=10, k=2, p>=22
+    assert k2 == 2 and 11 * k2 == 22
+    for p_host, base_seed, n_trials in [(22, 0, 35), (23, 300, 15)]:
+        for seed in range(n_trials):
+            R = random_maximal_k3_free(p_host, base_seed + seed)
+            tag, phi = embed_core_constructive(ell2, V3_2, S2_2, eV3_2, s2n_2, R, rng)
+            check_embedding(ell2, all_e2, R, [phi[v] for v in range(ell2)])
+            counts[tag] = counts.get(tag, 0) + 1
 
-    # Also test a k=3 core (ell=15, t=6, s=9, k=3 => p>=36) on random maximal K3-free graphs on p=36!
-    S2_pairs_3 = [(i, (i + 1) % 6) for i in range(6)] + [(0, 3), (1, 4), (2, 5)]  # 3-regular bipartite K3,3? No, C6 + 3 chords = K3,3! Wait:
-    # K3,3 subdivided: t=6, s=9, ell=15, edges = 18 => k = 3!
+    # Also test a k=3 core (K3,3 subdivided: ell=15, t=6, s=9, k=3 => p>=33) on p=33 random maximal K3-free graphs!
+    S2_pairs_3 = [(i, (i + 1) % 6) for i in range(6)] + [(0, 3), (1, 4), (2, 5)]
     S2_3 = list(range(6, 15))
     s2n_3 = {6 + idx: pr for idx, pr in enumerate(S2_pairs_3)}
     all_e3 = []
     for u, (a, b) in s2n_3.items():
         all_e3.extend([(u, a), (u, b)])
     for seed in range(15):
-        R = random_maximal_k3_free(36, seed + 500)
+        R = random_maximal_k3_free(33, seed + 500)
         tag, phi = embed_core_constructive(15, list(range(6)), S2_3, [], s2n_3, R, rng)
         check_embedding(15, all_e3, R, [phi[v] for v in range(15)])
         counts[tag] = counts.get(tag, 0) + 1
@@ -584,104 +636,155 @@ def suite_2_core_embedding():
     check_embedding(15, all_e3, R_case2, [phi2[v] for v in range(15)])
     counts[tag2] = counts.get(tag2, 0) + 1
 
-    # Targeted Case3b hosts (p=24, M=9, m0=3 and p=25, M=8, m0=3 for k=2, ell=10, t=4)
-    for p_b, seed_b in [(24, 24002), (25, 25012)]:
-        R_b = random_maximal_k3_free(p_b, seed_b)
-        tag_b, phi_b = embed_core_constructive(ell2, V3_2, S2_2, eV3_2, s2n_2, R_b, rng)
-        assert tag_b == "Case3b", f"Expected Case3b, got {tag_b}"
-        check_embedding(ell2, all_e2, R_b, [phi_b[v] for v in range(ell2)])
-        counts[tag_b] = counts.get(tag_b, 0) + 1
+    # Targeted Case3_1 host for k=1 (ell=5, t=2, p=11): And(4) minus edges (0,5) and (0,6) -> alpha=4, ufn(0)=5 >= ell
+    R_31 = [row[:] for row in build_andrasfai(4)]
+    R_31[0][5] = R_31[5][0] = False
+    R_31[0][6] = R_31[6][0] = False
+    assert is_triangle_free(R_31)
+    tag31, phi31 = embed_core_constructive(ell, V3, S2, eV3, s2n, R_31, rng)
+    assert tag31 == "Case3_1", f"Expected Case3_1, got {tag31}"
+    check_embedding(ell, all_e, R_31, [phi31[v] for v in range(ell)])
+    counts[tag31] = counts.get(tag31, 0) + 1
 
-    for req_tag in ["Case1", "Case2", "Case3a", "Case3b", "Case3c"]:
-        assert counts.get(req_tag, 0) > 0, f"Missing branch coverage for {req_tag}"
+    for req_tag in ["Case1", "Case2", "Case3_1", "Case3_2_free", "Case3_2_win"]:
+        assert counts.get(req_tag, 0) > 0, f"Missing branch coverage for {req_tag} (counts={counts})"
     print(f"  -> Passed (all 5 branches covered: {counts}).")
 
 
 # ---------------------------------------------------------------------------
-# Suite 3: Exact Integer Verification of the 5 Pure-Nat Polynomials & Crossing Point
+# Suite 3: Exact Integer Verification of the 22 Pure-Nat Polynomials & Crossing Points
 # ---------------------------------------------------------------------------
 def suite_3_polynomials_and_bounds():
-    print("[Suite 3] Verifying pure-Nat polynomials, exhaustive Subcase 3c (k=1..50), and crossing n=769...")
+    print("[Suite 3] Verifying all 22 pure-Nat polynomials, exhaustive case3_11k_bounds (k=1..14), and crossings n=67, n=73...")
 
-    # Check the 5 exact pure-Nat positive-residual identities on a grid of (rx, v, z) AND algebraically
-    # (Also check the closed-form crossing point)
-    for rx in range(0, 12):
-        for v in range(0, 12):
-            for z in range(0, 300, 19):
-                # 1) poly_S0_gt_w
-                d0 = 100 * rx + 19 * v + z + 119
-                w0 = 169 * rx + 69 * v + 2 * z + 238
-                m0 = 1160 * rx + 1200 * v + 19 * z + 2670
-                res0 = (
-                    116000 * rx * rx + 142040 * rx * v + 3060 * rx * z + 247870 * rx
-                    + 22800 * v * v + 1561 * v * z + 129360 * v + 19 * z * z + 3071 * z + 96390
-                )
-                assert m0 * d0 == 930 * w0 + res0
+    # Check all 22 exact pure-Nat polynomial inequalities from Erdos1182LowerBound.lean
+    # Including boundary values 0 and small/moderate integers across all 5 parameters
+    grid = [0, 1, 2, 5]
+    for a in grid:
+        for b in grid:
+            for dt in grid:
+                for e3 in grid:
+                    for zp in [0, 1, 3, 10]:
+                        # Family A (d0 = a, v1 = b)
+                        d0, v1 = a, b
+                        t4 = 4 * d0 + 6 * v1 + 8 * dt + 6 * e3 + 2 * zp + 12
+                        tm1_4 = 4 * d0 + 6 * v1 + 8 * dt + 6 * e3 + 2 * zp + 8
+                        s4 = 6 * d0 + 9 * v1 + 14 * dt + 5 * e3 + 3 * zp + 18
+                        M4 = 6 * d0 + 11 * v1 + 22 * dt + 11 * e3 + 5 * zp + 22
+                        Mt4 = 2 * d0 + 5 * v1 + 14 * dt + 5 * e3 + 3 * zp + 10
+                        w4 = 16 * d0 + 22 * v1 + 44 * dt + 22 * e3 + 10 * zp + 44
+                        dm4 = 10 * d0 + 11 * v1 + 22 * dt + 11 * e3 + 5 * zp + 22
+                        rm1_4 = 4 * d0 + 4 * v1 + 4
+                        U4 = 4 * v1 + 4
+                        beta4 = d0 * (Mt4 + 4 * d0 + 4)
+                        Y4 = Mt4 + 8 + 4 * d0
+                        W0 = 12 * w4 * ((v1 + 1) * dm4 + beta4) + 4 * w4 * (v1 + 1) * U4
 
-                # 2) Case I (r1 = rx + 1)
-                r1 = rx + 1
-                s1 = 1500 * r1 + 750 * v + 12 * z + 2250
-                d1 = 100 * r1 + 19 * v + z + 119
-                w1 = 169 * r1 + 69 * v + 2 * z + 238
-                wr1 = 200 * r1 + 69 * v + 2 * z + 238
-                m1 = 1160 * r1 + 1200 * v + 19 * z + 2670
-                assert 2 * s1 * d1 * d1 >= 775 * r1 * wr1 * w1
-                assert 2 * s1 * d1 * d1 * m1 >= 1860 * s1 * d1 * w1 + 775 * r1 * wr1 * w1 * m1
+                        assert 4 * w4 < (Mt4 + 8) * dm4  # polyA_r1
+                        assert 4 * s4 * w4 < t4 * (Mt4 + 8) * dm4  # polyA_jdm_gt_w
+                        assert w4 * tm1_4 * rm1_4 + 4 * dm4 * w4 < t4 * dm4 * dm4  # polyA_B1_t
+                        assert 4 * w4 * (t4 * (Mt4 + 8)) + 4 * s4 * dm4 * w4 < t4 * (Mt4 + 8) * dm4 * dm4 + 16 * w4 * s4  # polyA_B1_jmin
+                        assert 36 * w4 * (v1 + 1) <= 10 * s4 * dm4  # polyA_Amp_j_asym
+                        assert 36 * w4 * (t4 * (Mt4 + 8)) * (v1 + 1) + 20 * s4 * s4 * w4 <= 10 * s4 * (t4 * (Mt4 + 8)) * dm4  # polyA_Amp_j_jmin
+                        assert 36 * w4 * t4 * tm1_4 * (v1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * t4 * dm4  # polyA_Amp_Mt_t
+                        assert 36 * w4 * (Mt4 + 8) * (Mt4 + 4) * (v1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * (Mt4 + 8) * dm4  # polyA_Amp_Mt_lo
+                        assert 4 * tm1_4 * w4 * (v1 + 1) * U4 + 12 * tm1_4 * w4 * ((v1 + 1) * dm4 + beta4) + 12 * s4 * dm4 * M4 < 3 * tm1_4 * s4 * dm4 * dm4  # polyA_Base_t
+                        assert t4 * Y4 * W0 + 12 * s4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * (t4 * Y4 * Y4 + 4 * s4 * s4) < 4 * s4 * W0 + 3 * t4 * Y4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * s4 * t4 * Y4  # polyA_Base_jmin
 
-                # 3) Case II (r2 = rx + 22)
-                r2 = rx + 22
-                s2 = 1400 * r2 + 750 * v + 12 * z + 2250
-                d2 = 100 * r2 + 19 * v + z + 119
-                w2 = 169 * r2 + 69 * v + 2 * z + 238
-                wr2 = 200 * r2 + 69 * v + 2 * z + 238
-                m2 = 1160 * r2 + 1200 * v + 19 * z + 2670
-                assert 2 * s2 * d2 * d2 >= 775 * r2 * wr2 * w2
-                assert 2 * s2 * d2 * d2 * m2 >= 1860 * s2 * d2 * w2 + 775 * r2 * wr2 * w2 * m2
+                        # Family B (r1 = a, u = b)
+                        r1, u = a, b
+                        t4 = 6 * r1 + 2 * u + 8 * dt + 6 * e3 + 2 * zp + 14
+                        tm1_4 = 6 * r1 + 2 * u + 8 * dt + 6 * e3 + 2 * zp + 10
+                        s4 = 9 * r1 + 3 * u + 14 * dt + 5 * e3 + 3 * zp + 21
+                        M4 = 11 * r1 + 5 * u + 22 * dt + 11 * e3 + 5 * zp + 27
+                        Mt4 = 5 * r1 + 3 * u + 14 * dt + 5 * e3 + 3 * zp + 13
+                        w4 = 22 * r1 + 6 * u + 44 * dt + 22 * e3 + 10 * zp + 50
+                        dm4 = 11 * r1 + 1 * u + 22 * dt + 11 * e3 + 5 * zp + 23
+                        rm1_4 = 4 * r1 + 4
+                        U4 = 4 * r1 + 4 * u + 8
+                        Y4 = Mt4 + 8
+                        W0 = 12 * w4 * (r1 + 1) * dm4 + 4 * w4 * (r1 + 1) * U4
 
-    # Exhaustive check of Subcase 3c exact inequality for k=1..50
-    for k in range(1, 51):
-        p = (119 * k + 9) // 10
-        for dt in range(0, 2 * k - 1):
-            t = 2 * k - dt
-            for e3 in range(0, 3 * k - dt + 1):
-                s = 3 * k - dt - e3
-                ell = t + s
-                g = (p - ell) // 2
-                for M in range(g + 1, ell):
-                    r = ell - M
-                    w = p - M
-                    if 4 * t + dt - M - 1 < 0:
-                        continue
-                    m0_max = min(t - 1, (4 * t + dt - M - 1) // 3)
-                    for m0 in range(0, m0_max + 1):
-                        M1 = M - m0
-                        assert M1 >= 3
-                        t0 = max(0, t - M1)
-                        assert t0 <= m0 and t0 <= t - dt
-                        s_in = s - 3 * t0
-                        assert r <= s_in <= w - g - 1
-                        assert M1 * (p - 2 * M) > w
-                        lhs = s_in * (p - 2 * M) * (M1 * (p - 2 * M) - w)
-                        rhs = (r - 1) * (w - g - 1) * w * (M1 - 1)
-                        assert lhs > rhs
+                        assert 4 * w4 < (Mt4 + 8) * dm4  # polyB_r1
+                        assert 4 * s4 * w4 < t4 * (Mt4 + 8) * dm4  # polyB_jdm_gt_w
+                        assert w4 * tm1_4 * rm1_4 + 4 * dm4 * w4 < t4 * dm4 * dm4  # polyB_B1_t
+                        assert 4 * w4 * (t4 * (Mt4 + 8)) + 4 * s4 * dm4 * w4 < t4 * (Mt4 + 8) * dm4 * dm4 + 16 * w4 * s4  # polyB_B1_jmin
+                        assert 36 * w4 * (r1 + 1) <= 10 * s4 * dm4  # polyB_Amp_j_asym
+                        assert 36 * w4 * (t4 * (Mt4 + 8)) * (r1 + 1) + 20 * s4 * s4 * w4 <= 10 * s4 * (t4 * (Mt4 + 8)) * dm4  # polyB_Amp_j_jmin
+                        assert 36 * w4 * t4 * tm1_4 * (r1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * t4 * dm4  # polyB_Amp_Mt_t
+                        assert 36 * w4 * (Mt4 + 8) * (Mt4 + 4) * (r1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * (Mt4 + 8) * dm4  # polyB_Amp_Mt_lo
+                        assert 4 * tm1_4 * w4 * (r1 + 1) * U4 + 12 * tm1_4 * w4 * (r1 + 1) * dm4 + 12 * s4 * dm4 * M4 < 3 * tm1_4 * s4 * dm4 * dm4  # polyB_Base_t
+                        assert t4 * Y4 * W0 + 12 * s4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * (t4 * Y4 * Y4 + 4 * s4 * s4) < 4 * s4 * W0 + 3 * t4 * Y4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * s4 * t4 * Y4  # polyB_Base_jmin
 
-    # Crossing check: 119 * F(n) >= 139 * n - 128 vs 7/6 n
-    # Also exact edge threshold e(G) <= n + (10*(2n-1))//119 = (139*n - 10)//119:
+                        # r = 1 boundary certificates (poly_r1_A0, poly_r1_B0)
+                        assert 4 * (44 * dt + 22 * e3 + 10 * zp + 22) < ((14 * dt + 5 * e3 + 3 * zp + 5) + 8) * (22 * dt + 11 * e3 + 5 * zp + 11)
+                        assert 4 * (6 * u + 44 * dt + 22 * e3 + 10 * zp + 28) < ((3 * u + 14 * dt + 5 * e3 + 3 * zp + 8) + 8) * (u + 22 * dt + 11 * e3 + 5 * zp + 12)
+
+    # Exhaustive check of case3_11k_bounds conclusions for k=1..14 at p=11*k (and p=11*k+1 for k<=8)
+    checked_tuples = 0
+    for k in range(1, 15):
+        p_vals = [11 * k, 11 * k + 1] if k <= 8 else [11 * k]
+        for p in p_vals:
+            for dt in range(0, 2 * k - 1):
+                t = 2 * k - dt
+                for e3 in range(0, 3 * k - dt + 1):
+                    s = 3 * k - dt - e3
+                    ell = t + s
+                    M_lo = (p - ell) // 2 + 1
+                    for M in range(M_lo, ell):
+                        r = ell - M
+                        w = p - M
+                        dm = p - 2 * M
+                        d0 = p - 3 * M if 3 * M <= p else 0
+                        assert t < M and r < s and dm + 1 <= ell
+                        assert w < (M - t + 2) * dm
+                        beta = (M - t + 1 + d0) * d0
+                        U_gap = ell - 1 - dm
+                        for st in range(0, r):
+                            r_prime = r - st
+                            s_prime = s - st
+                            if d0 >= r_prime:
+                                continue
+                            j_min = max(2, t - (t * st) // s)
+                            for j in range(j_min, t + 1):
+                                if s * (t - j) > t * st:
+                                    continue
+                                m_step = min(M - t, j - 1)
+                                assert m_step >= 1
+                                if 2 <= r_prime:
+                                    assert w < j * dm
+                                    assert w * (j - 1) * (r_prime - 1) + dm * w < j * dm * dm
+                                if d0 + 2 <= r_prime:
+                                    alpha = r_prime - 1 - d0
+                                    A = s_prime * (2 * j * dm - w)
+                                    B_j = s_prime * dm * (j * dm - w) - w * (j - 1) * (alpha * dm + beta)
+                                    C_j = w * (j - 1) * alpha
+                                    assert 9 * (j * C_j) <= 5 * m_step * A
+                                    assert C_j * U_gap < 3 * B_j
+                                checked_tuples += 1
+    assert checked_tuples > 0
+
+    # Crossing check: 11 * F(n) >= 13 * n - 11 vs (7/6)n and v1.0.0's (139/119)n
     def q_max(n):
-        return (139 * n - 10) // 119
+        return (13 * n - 1) // 11
 
-    assert 6 * q_max(768) == 6 * 896 == 5376 == 7 * 768
-    q769 = q_max(769)
-    assert q769 == 898
-    assert 6 * q769 == 5388 > 5383 == 7 * 769
-    # Check F(n) lower bound 119 * F(n) >= 139 * n - 128 => for n >= 769, 6 * F(n) > 7 * n!
-    for n in range(769, 2000):
-        # F(n) >= ceil((139*n - 128) / 119) Wait: F(n) >= q_max(n)!
-        # From 119 * F(n) >= 139 * n - 128:
-        lb = (139 * n - 128 + 118) // 119
+    assert q_max(66) == 77 and 6 * 77 == 462 == 7 * 66
+    assert q_max(67) == 79 and 6 * 79 == 474 > 469 == 7 * 67
+    for n in range(67, 2000):
+        lb = (13 * n - 11 + 10) // 11
         assert lb == q_max(n)
         assert 6 * lb > 7 * n
-    print("  -> Passed (5 polynomial certificates, exhaustive k=1..50, and n>=769 strictly > 7/6 n).")
+
+    assert 119 * (13 * 72 - 11) <= 11 * 139 * 72
+    assert 119 * (13 * 73 - 11) > 11 * 139 * 73
+    for n in range(73, 2000):
+        lb = (13 * n - 11 + 10) // 11
+        assert 119 * lb > 139 * n
+
+    print(
+        f"  -> Passed (22 polynomial certs, {checked_tuples} exhaustive case3_11k_bounds tuples, "
+        "n>=67 > 7/6 n, n>=73 > 139/119 n)."
+    )
 
 
 def main():

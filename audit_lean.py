@@ -66,7 +66,12 @@ def main() -> None:
         "Erdos1182LowerBound.erdos_1182_three_good",
         "Erdos1182LowerBound.erdos_1182_lower_bound",
         "Erdos1182LowerBound.erdos_1182_beats_seven_sixths",
-        "Erdos1182LowerBound.core_embeds_of_10p_ge_119k",
+        "Erdos1182LowerBound.erdos_1182_beats_previous_record",
+        "Erdos1182LowerBound.simple_three_good_of_11e_le",
+        "Erdos1182LowerBound.core_embeds_of_p_ge_11k",
+        "Erdos1182LowerBound.window_exp_blowup",
+        "Erdos1182LowerBound.amp_deg2_of_9_5",
+        "Erdos1182LowerBound.bipartite_matching_of_mindeg_edge_bound",
         "Erdos1182LowerBound.ramsey_K3_le_v_add_two_e",
         "Erdos1182LowerBound.hall_marriage",
     ]
