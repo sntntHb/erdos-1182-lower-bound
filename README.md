@@ -4,6 +4,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24733973.svg)](https://doi.org/10.5281/zenodo.24733973)
 
 - **Concept DOI (all versions):** [https://doi.org/10.5281/zenodo.24733973](https://doi.org/10.5281/zenodo.24733973)
+- **Zenodo Archive (v3.0.0):** [https://doi.org/10.5281/zenodo.24808740](https://doi.org/10.5281/zenodo.24808740) ([Record 24808740](https://zenodo.org/records/24808740))
 - **Zenodo Archive (v1.0.0):** [https://doi.org/10.5281/zenodo.24733974](https://doi.org/10.5281/zenodo.24733974) ([Record 24733974](https://zenodo.org/records/24733974))
 
 Formalized in **pure Lean 4 core (`v4.36.0`)** with **zero external imports**, **zero compiler warnings**, and **only standard Lean axioms** (`propext`, `Classical.choice`, `Quot.sound`).
