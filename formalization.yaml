@@ -1,16 +1,17 @@
 version: "v0.4"
 
 project:
-  name: "Unconditional Lower Bound F(n) >= (13/11)n - O(1) for Erdos Problem #1182"
+  name: "Unconditional Lower Bound 43*F(n) >= 51*n - 46 (c = 43/4) for Erdos Problem #1182"
   description: >-
     A pure Lean 4 (v4.36.0) formalization with zero external imports proving
-    that every connected n-vertex simple graph G (n >= 4) with 11 * e(G) <= 13 * n - 1
+    that every connected n-vertex simple graph G (n >= 4) with 43 * e(G) <= 51 * n - 4
     is 3-good (erdos_1182_three_good), establishing the unconditional lower bound
-    11 * F(n) >= 13 * n - 11 for all n >= 4 (erdos_1182_lower_bound) and
-    6 * F(n) > 7 * n for all n >= 67 (erdos_1182_beats_seven_sixths). This strictly
-    improves on the earlier (139/119)n, (7/6)n, and (17/15)n lower bounds via
-    sliding-window degree-2 exponential amplification. Brandt's full lower-bound
-    conjecture 2n < F(n) remains open.
+    43 * F(n) >= 51 * n - 46 for all n >= 4 (erdos_1182_lower_bound) and
+    6 * F(n) > 7 * n for all n >= 56 (erdos_1182_beats_seven_sixths), plus strict
+    dominance over v2.0.0 (13/11 n for n >= 254), (32/27)n (n >= 1243), and
+    (639/539)n (n >= 2067 and F(22) >= 26) via degree-capped prefix-spread Konig,
+    17-scale FastPoly cones, and Abel A_+ discrete Gronwall amplification.
+    Brandt's full lower-bound conjecture 2n < F(n) remains open.
   authors:
     - "Keito Takeyama"
   license: "MIT"
@@ -26,13 +27,14 @@ classification:
     - "05D10"
 
 sources:
-  - title: "Unconditional lower bound F(n) >= (13/11)n - O(1) for 3-good connected graphs (Erdos Problem #1182, v2.0.0)"
+  - title: "Unconditional lower bound 43*F(n) >= 51*n - 46 (c = 43/4) for 3-good connected graphs (Erdos Problem #1182, v3.0.0)"
     type: "original-proof"
     relationship: "other"
     note: >-
-      First presentation of the 13/11 linear coefficient via sliding-window
-      degree-2 exponential amplification; improves on v1.0.0 (139/119, Zenodo
-      DOI 10.5281/zenodo.24733974), Kataria (2026) (7/6), and
+      Improves the unconditional linear coefficient to 51/43 via degree-capped
+      prefix-spread Konig, 17-scale FastPoly certificates, and Abel A_+ discrete
+      Gronwall amplification; strictly improves on v2.0.0 (13/11), v1.0.0 (139/119,
+      Zenodo DOI 10.5281/zenodo.24733974), Kataria (2026) (7/6), and
       Burr-Erdos-Faudree-Rousseau-Schelp (1980) (17/15).
   - title: "Erdos Problem #1182"
     type: "web discussion"
@@ -73,10 +75,11 @@ related_formalizations:
 
 status:
   scope: >-
-    Proves erdos_1182_three_good (11 * e(G) <= 13 * n - 1 implies G is 3-good for n >= 4),
-    erdos_1182_lower_bound (11 * F(n) >= 13 * n - 11 for n >= 4), and
-    erdos_1182_beats_seven_sixths (6 * F(n) > 7 * n for n >= 67). Brandt's full
-    conjecture 2n < F(n) remains open and is not proved.
+    Proves erdos_1182_three_good (43 * e(G) <= 51 * n - 4 implies G is 3-good for n >= 4),
+    erdos_1182_lower_bound (43 * F(n) >= 51 * n - 46 for n >= 4), and
+    erdos_1182_beats_seven_sixths (6 * F(n) > 7 * n for n >= 56), plus strict dominance
+    over v2.0.0 (n >= 254), (32/27)n (n >= 1243), and (639/539)n (n >= 2067, F(22) >= 26).
+    Brandt's full conjecture 2n < F(n) remains open and is not proved.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
@@ -95,7 +98,7 @@ automation:
   notes: "Human-directed mathematical proof search and Lean 4 formalization assisted by AI agent tooling."
 
 fidelity:
-  divergences: "Proves F(n) >= (13/11)n - O(1) rather than Brandt's full open conjecture F(n) > 2n."
+  divergences: "Proves 43 * F(n) >= 51 * n - 46 (F(n) >= (51/43)n - O(1)) rather than Brandt's full open conjecture F(n) > 2n."
 
 review:
   status: "self-assessed"
@@ -112,16 +115,16 @@ alignment:
       lean: "Erdos1182LowerBound.erdos_1182_three_good"
       module: "Erdos1182LowerBound"
       status: "proved"
-      note: "Connected n-vertex simple graphs (n >= 4) with 11 * e(G) <= 13 * n - 1 are 3-good."
+      note: "Connected n-vertex simple graphs (n >= 4) with 43 * e(G) <= 51 * n - 4 are 3-good."
     - source: "Erdos Problem #1182 lower bound"
       lean: "Erdos1182LowerBound.erdos_1182_lower_bound"
       module: "Erdos1182LowerBound"
       status: "proved"
-      note: "11 * F(n) >= 13 * n - 11 for all n >= 4."
+      note: "43 * F(n) >= 51 * n - 46 for all n >= 4."
     - source: "Improvement over (7/6)n"
       lean: "Erdos1182LowerBound.erdos_1182_beats_seven_sixths"
       module: "Erdos1182LowerBound"
       status: "proved"
-      note: "6 * F(n) > 7 * n for all n >= 67."
+      note: "6 * F(n) > 7 * n for all n >= 56."
 
 acknowledgements: "Lean 4.36.0 core, audit_lean.py, verify_all.py, and AI assistance via Google Antigravity."

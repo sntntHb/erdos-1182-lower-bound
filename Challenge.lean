@@ -1,14 +1,14 @@
 module
 
 /-!
-# Erdős Problem #1182 — Unconditional Lower Bound $F(n) \ge \frac{13}{11} n - O(1)$
+# Erdős Problem #1182 — Unconditional Lower Bound $43 F(n) \ge 51 n - 46$
 
 This module states the headline theorems proved in `Erdos1182LowerBound`:
 - `erdos_1182_three_good`: every connected `n`-vertex simple graph (`n ≥ 4`) with
-  `11 * e(G) ≤ 13 * n - 1` is `3`-good, i.e., embeds in the complement of every
+  `43 * e(G) ≤ 51 * n - 4` is `3`-good, i.e., embeds in the complement of every
   triangle-free graph on `2 * n - 1` vertices.
-- `erdos_1182_lower_bound`: `11 * F n ≥ 13 * n - 11` for all `n ≥ 4`.
-- `erdos_1182_beats_seven_sixths`: `6 * F n > 7 * n` for all `n ≥ 67`, strictly
+- `erdos_1182_lower_bound`: `43 * F n ≥ 51 * n - 46` for all `n ≥ 4`.
+- `erdos_1182_beats_seven_sixths`: `6 * F n > 7 * n` for all `n ≥ 56`, strictly
   improving on the `(7/6) n` bound.
 
 Brandt's full lower-bound conjecture `2 * n < F n` remains open and is not claimed here.
@@ -88,19 +88,19 @@ noncomputable def F (n : Nat) : Nat :=
     letI := Classical.propDecidable
     decide (∀ G : PropGraph n, G.IsConnected → G.edgeCount ≤ q → G.IsThreeGood)).foldl max 0
 
-/-- Every connected `n`-vertex simple graph (`n ≥ 4`) with `11 * e(G) ≤ 13 * n - 1` is `3`-good. -/
+/-- Every connected `n`-vertex simple graph (`n ≥ 4`) with `43 * e(G) ≤ 51 * n - 4` is `3`-good. -/
 theorem erdos_1182_three_good {n : Nat} (hn : 4 ≤ n) (G : PropGraph n)
-    (hGc : G.IsConnected) (hGe : 11 * G.edgeCount ≤ 13 * n - 1) :
+    (hGc : G.IsConnected) (hGe : 43 * G.edgeCount ≤ 51 * n - 4) :
     G.IsThreeGood := by
   sorry
 
-/-- Unconditional lower bound: `11 * F n ≥ 13 * n - 11` for all `n ≥ 4`. -/
+/-- Unconditional lower bound: `43 * F n ≥ 51 * n - 46` for all `n ≥ 4`. -/
 theorem erdos_1182_lower_bound (n : Nat) (hn : 4 ≤ n) :
-    11 * F n ≥ 13 * n - 11 := by
+    43 * F n ≥ 51 * n - 46 := by
   sorry
 
-/-- For all `n ≥ 67`, `6 * F n > 7 * n`, strictly improving on the `(7/6) n` bound. -/
-theorem erdos_1182_beats_seven_sixths (n : Nat) (hn : 67 ≤ n) :
+/-- For all `n ≥ 56`, `6 * F n > 7 * n`, strictly improving on the `(7/6) n` bound. -/
+theorem erdos_1182_beats_seven_sixths (n : Nat) (hn : 56 ≤ n) :
     6 * F n > 7 * n := by
   sorry
 

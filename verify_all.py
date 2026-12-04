@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """
-Independent Pure-Stdlib Verification Suite for Erdős Problem #1182 Lower Bound (v2.0.0)
+Independent Pure-Stdlib Verification Suite for Erdős Problem #1182 Lower Bound (v3.0.0)
 =======================================================================================
 
 Verifies:
   Suite 1: Single-host core reduction (leaf stripping & adjacent degree-2 contraction,
            covering both x != y and x == y) across K3-free hosts.
-  Suite 2: Constructive embedding algorithm for 11*k <= p (Cases 1, 2, 3_1, 3_2_free,
-           3_2_win with sliding window over I_rem and exact Kuhn bipartite matching) on
-           minimal cores against adversarial K3-free hosts.
-  Suite 3: Exact integer verification of all 22 pure-Nat polynomial certificates,
-           exhaustive case3_11k_bounds check, and exact crossing points (n >= 67 beating
-           7/6 n, and n >= 73 strictly beating 139/119 n).
+  Suite 2: Constructive embedding algorithm (Cases 1, 2, 3_1, 3_2_free, 3_2_win with
+           sliding window over I_rem and exact Kuhn bipartite matching) on minimal cores
+           against adversarial K3-free hosts.
+  Suite 3: Exact Abel A_+ Nat unit tests (16,800 cases), exhaustive k=1..20 discrete
+           tuples (381,500 tuples with true D^2), exact 17-scale FastPoly cone certificates
+           (RegA=27, RegB=73), and exact crossing checks (F(22) >= 26, n >= 56 beating 7/6 n,
+           n >= 254 beating 13/11 n, n >= 1243 beating 32/27 n, n >= 2067 beating 639/539 n).
 """
 
 from collections import deque
+import math
 import random
 
 
@@ -652,138 +654,408 @@ def suite_2_core_embedding():
 
 
 # ---------------------------------------------------------------------------
-# Suite 3: Exact Integer Verification of the 22 Pure-Nat Polynomials & Crossing Points
+# Suite 3: Exact Integer Verification of Abel A_+, Discrete Nat, 17-Scale FastPoly Cones & Crossings
 # ---------------------------------------------------------------------------
+def _p_add(a, b, sign=1):
+    out = dict(a)
+    for m, c in b.items():
+        v = out.get(m, 0) + sign * c
+        if v:
+            out[m] = v
+        else:
+            out.pop(m, None)
+    return out
+
+
+def _p_sub(a, b):
+    return _p_add(a, b, -1)
+
+
+def _p_mul(a, b):
+    out = {}
+    for m1, c1 in a.items():
+        for m2, c2 in b.items():
+            m = tuple(x + y for x, y in zip(m1, m2))
+            v = out.get(m, 0) + c1 * c2
+            if v:
+                out[m] = v
+            else:
+                out.pop(m, None)
+    return out
+
+
+def _p_const(c, nvars=5):
+    return {(0,) * nvars: c} if c else {}
+
+
+def _p_var(idx, nvars=5):
+    t = [0] * nvars
+    t[idx] = 1
+    return {tuple(t): 1}
+
+
+def _p_scale(c, a):
+    return {m: c * v for m, v in a.items()} if c else {}
+
+
+def _p_eval(p, vals):
+    s = 0
+    for e, c in p.items():
+        t = c
+        for ei, vi in zip(e, vals):
+            if ei:
+                t *= vi ** ei
+        s += t
+    return s
+
+
+def _shift1(p, idx, delta):
+    res = {}
+    for e, c in p.items():
+        ei = e[idx]
+        if ei == 0:
+            res[e] = res.get(e, 0) + c
+        else:
+            for k in range(ei + 1):
+                coeff = c * math.comb(ei, k) * (delta ** (ei - k))
+                ne = list(e)
+                ne[idx] = k
+                ne = tuple(ne)
+                v = res.get(ne, 0) + coeff
+                if v:
+                    res[ne] = v
+                else:
+                    res.pop(ne, None)
+    return res
+
+
+def _restrict_zero(p, idx):
+    return {e[:idx] + (0,) + e[idx + 1 :]: c for e, c in p.items() if e[idx] == 0}
+
+
+def _neg_count(poly):
+    return sum(1 for v in poly.values() if v < 0)
+
+
 def suite_3_polynomials_and_bounds():
-    print("[Suite 3] Verifying all 22 pure-Nat polynomials, exhaustive case3_11k_bounds (k=1..14), and crossings n=67, n=73...")
+    print("[Suite 3] Verifying Abel A_+ bounds, exhaustive k=1..20 (43k<=4p), 17-scale FastPoly cones, and crossings...")
 
-    # Check all 22 exact pure-Nat polynomial inequalities from Erdos1182LowerBound.lean
-    # Including boundary values 0 and small/moderate integers across all 5 parameters
-    grid = [0, 1, 2, 5]
-    for a in grid:
-        for b in grid:
-            for dt in grid:
-                for e3 in grid:
-                    for zp in [0, 1, 3, 10]:
-                        # Family A (d0 = a, v1 = b)
-                        d0, v1 = a, b
-                        t4 = 4 * d0 + 6 * v1 + 8 * dt + 6 * e3 + 2 * zp + 12
-                        tm1_4 = 4 * d0 + 6 * v1 + 8 * dt + 6 * e3 + 2 * zp + 8
-                        s4 = 6 * d0 + 9 * v1 + 14 * dt + 5 * e3 + 3 * zp + 18
-                        M4 = 6 * d0 + 11 * v1 + 22 * dt + 11 * e3 + 5 * zp + 22
-                        Mt4 = 2 * d0 + 5 * v1 + 14 * dt + 5 * e3 + 3 * zp + 10
-                        w4 = 16 * d0 + 22 * v1 + 44 * dt + 22 * e3 + 10 * zp + 44
-                        dm4 = 10 * d0 + 11 * v1 + 22 * dt + 11 * e3 + 5 * zp + 22
-                        rm1_4 = 4 * d0 + 4 * v1 + 4
-                        U4 = 4 * v1 + 4
-                        beta4 = d0 * (Mt4 + 4 * d0 + 4)
-                        Y4 = Mt4 + 8 + 4 * d0
-                        W0 = 12 * w4 * ((v1 + 1) * dm4 + beta4) + 4 * w4 * (v1 + 1) * U4
+    # 3A. Exact unit test of Abel A_+ bounds across all (D, S_num, alpha, dt)
+    unit_cases = 0
+    for D in [1, 2, 3, 5, 7, 11]:
+        for S_num in range(1, 2 * D + 3):
+            for alpha in range(1, 16):
+                for dt in range(0, 16):
+                    unit_cases += 1
+                    A_plus = 0
+                    for m in range(1, (D * alpha) // S_num + 2):
+                        Pm1 = 0 if m == 1 else min(alpha, (3 * m + dt) // 2)
+                        val = D * Pm1 - S_num * m
+                        if val > 0:
+                            A_plus += val
+                    if 2 * S_num >= 3 * D:
+                        assert 2 * S_num * A_plus <= D * D * dt * alpha
+                    else:
+                        rhs = (6 * D * D - 4 * D * S_num) * alpha * alpha + 2 * D * S_num * alpha * (2 * dt + 3)
+                        assert 12 * S_num * A_plus <= rhs
 
-                        assert 4 * w4 < (Mt4 + 8) * dm4  # polyA_r1
-                        assert 4 * s4 * w4 < t4 * (Mt4 + 8) * dm4  # polyA_jdm_gt_w
-                        assert w4 * tm1_4 * rm1_4 + 4 * dm4 * w4 < t4 * dm4 * dm4  # polyA_B1_t
-                        assert 4 * w4 * (t4 * (Mt4 + 8)) + 4 * s4 * dm4 * w4 < t4 * (Mt4 + 8) * dm4 * dm4 + 16 * w4 * s4  # polyA_B1_jmin
-                        assert 36 * w4 * (v1 + 1) <= 10 * s4 * dm4  # polyA_Amp_j_asym
-                        assert 36 * w4 * (t4 * (Mt4 + 8)) * (v1 + 1) + 20 * s4 * s4 * w4 <= 10 * s4 * (t4 * (Mt4 + 8)) * dm4  # polyA_Amp_j_jmin
-                        assert 36 * w4 * t4 * tm1_4 * (v1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * t4 * dm4  # polyA_Amp_Mt_t
-                        assert 36 * w4 * (Mt4 + 8) * (Mt4 + 4) * (v1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * (Mt4 + 8) * dm4  # polyA_Amp_Mt_lo
-                        assert 4 * tm1_4 * w4 * (v1 + 1) * U4 + 12 * tm1_4 * w4 * ((v1 + 1) * dm4 + beta4) + 12 * s4 * dm4 * M4 < 3 * tm1_4 * s4 * dm4 * dm4  # polyA_Base_t
-                        assert t4 * Y4 * W0 + 12 * s4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * (t4 * Y4 * Y4 + 4 * s4 * s4) < 4 * s4 * W0 + 3 * t4 * Y4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * s4 * t4 * Y4  # polyA_Base_jmin
-
-                        # Family B (r1 = a, u = b)
-                        r1, u = a, b
-                        t4 = 6 * r1 + 2 * u + 8 * dt + 6 * e3 + 2 * zp + 14
-                        tm1_4 = 6 * r1 + 2 * u + 8 * dt + 6 * e3 + 2 * zp + 10
-                        s4 = 9 * r1 + 3 * u + 14 * dt + 5 * e3 + 3 * zp + 21
-                        M4 = 11 * r1 + 5 * u + 22 * dt + 11 * e3 + 5 * zp + 27
-                        Mt4 = 5 * r1 + 3 * u + 14 * dt + 5 * e3 + 3 * zp + 13
-                        w4 = 22 * r1 + 6 * u + 44 * dt + 22 * e3 + 10 * zp + 50
-                        dm4 = 11 * r1 + 1 * u + 22 * dt + 11 * e3 + 5 * zp + 23
-                        rm1_4 = 4 * r1 + 4
-                        U4 = 4 * r1 + 4 * u + 8
-                        Y4 = Mt4 + 8
-                        W0 = 12 * w4 * (r1 + 1) * dm4 + 4 * w4 * (r1 + 1) * U4
-
-                        assert 4 * w4 < (Mt4 + 8) * dm4  # polyB_r1
-                        assert 4 * s4 * w4 < t4 * (Mt4 + 8) * dm4  # polyB_jdm_gt_w
-                        assert w4 * tm1_4 * rm1_4 + 4 * dm4 * w4 < t4 * dm4 * dm4  # polyB_B1_t
-                        assert 4 * w4 * (t4 * (Mt4 + 8)) + 4 * s4 * dm4 * w4 < t4 * (Mt4 + 8) * dm4 * dm4 + 16 * w4 * s4  # polyB_B1_jmin
-                        assert 36 * w4 * (r1 + 1) <= 10 * s4 * dm4  # polyB_Amp_j_asym
-                        assert 36 * w4 * (t4 * (Mt4 + 8)) * (r1 + 1) + 20 * s4 * s4 * w4 <= 10 * s4 * (t4 * (Mt4 + 8)) * dm4  # polyB_Amp_j_jmin
-                        assert 36 * w4 * t4 * tm1_4 * (r1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * t4 * dm4  # polyB_Amp_Mt_t
-                        assert 36 * w4 * (Mt4 + 8) * (Mt4 + 4) * (r1 + 1) + 20 * Mt4 * s4 * w4 <= 10 * Mt4 * s4 * (Mt4 + 8) * dm4  # polyB_Amp_Mt_lo
-                        assert 4 * tm1_4 * w4 * (r1 + 1) * U4 + 12 * tm1_4 * w4 * (r1 + 1) * dm4 + 12 * s4 * dm4 * M4 < 3 * tm1_4 * s4 * dm4 * dm4  # polyB_Base_t
-                        assert t4 * Y4 * W0 + 12 * s4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * (t4 * Y4 * Y4 + 4 * s4 * s4) < 4 * s4 * W0 + 3 * t4 * Y4 * s4 * dm4 * dm4 + 3 * dm4 * M4 * s4 * t4 * Y4  # polyB_Base_jmin
-
-                        # r = 1 boundary certificates (poly_r1_A0, poly_r1_B0)
-                        assert 4 * (44 * dt + 22 * e3 + 10 * zp + 22) < ((14 * dt + 5 * e3 + 3 * zp + 5) + 8) * (22 * dt + 11 * e3 + 5 * zp + 11)
-                        assert 4 * (6 * u + 44 * dt + 22 * e3 + 10 * zp + 28) < ((3 * u + 14 * dt + 5 * e3 + 3 * zp + 8) + 8) * (u + 22 * dt + 11 * e3 + 5 * zp + 12)
-
-    # Exhaustive check of case3_11k_bounds conclusions for k=1..14 at p=11*k (and p=11*k+1 for k<=8)
+    # 3B. Exhaustive discrete Nat verification k = 1..20 (TRUE D^2)
+    f_b1 = f_base = f_tail = f_i3 = 0
     checked_tuples = 0
-    for k in range(1, 15):
-        p_vals = [11 * k, 11 * k + 1] if k <= 8 else [11 * k]
-        for p in p_vals:
-            for dt in range(0, 2 * k - 1):
-                t = 2 * k - dt
-                for e3 in range(0, 3 * k - dt + 1):
-                    s = 3 * k - dt - e3
-                    ell = t + s
-                    M_lo = (p - ell) // 2 + 1
-                    for M in range(M_lo, ell):
-                        r = ell - M
-                        w = p - M
-                        dm = p - 2 * M
-                        d0 = p - 3 * M if 3 * M <= p else 0
-                        assert t < M and r < s and dm + 1 <= ell
-                        assert w < (M - t + 2) * dm
-                        beta = (M - t + 1 + d0) * d0
-                        U_gap = ell - 1 - dm
-                        for st in range(0, r):
-                            r_prime = r - st
-                            s_prime = s - st
-                            if d0 >= r_prime:
+    for k in range(1, 21):
+        p = (43 * k + 3) // 4
+        for dt in range(0, 2 * k - 1):
+            t = 2 * k - dt
+            if t < 2:
+                continue
+            for e3 in range(0, 3 * k - dt + 1):
+                s = 3 * k - dt - e3
+                ell = t + s
+                M_lo = max(t + 1, (p - ell) // 2 + 1)
+                M_hi = ell - 1
+                for M in range(M_lo, M_hi + 1):
+                    r = ell - M
+                    w = p - M
+                    dm = p - 2 * M
+                    if dm <= 0:
+                        continue
+                    regB = 3 * M > p
+                    d0 = 0 if regB else (p - 3 * M)
+                    for st in range(0, r):
+                        rp = r - st
+                        sp = s - st
+                        if rp <= d0 or sp < rp or rp < 2:
+                            continue
+                        j_min = max(2, (t * sp + s - 1) // s) if s > 0 else 2
+                        for j in range(j_min, t + 1):
+                            checked_tuples += 1
+                            if regB:
+                                m0 = (dm + 1) // 2
+                                eps = 2 * m0 - dm
+                                b2 = M - eps
+                                D = 4 * b2 * j * (j - 1)
+                                lhs0_num = sp * (j * j * (b2 * (dm + eps) + (dm - eps) ** 2) - 4 * b2 * j * dm)
+                                S_num = 4 * sp * (j * (dm - eps) - b2)
+                            else:
+                                D = w * j * (j - 1)
+                                lhs0_num = sp * (j * j * dm * dm - w * j * dm)
+                                S_num = sp * (2 * j * dm - w)
+                            Q0 = sp * (rp - 1)
+                            if lhs0_num <= Q0 * D:
+                                f_b1 += 1
+                            if rp <= d0 + 1:
                                 continue
-                            j_min = max(2, t - (t * st) // s)
-                            for j in range(j_min, t + 1):
-                                if s * (t - j) > t * st:
-                                    continue
-                                m_step = min(M - t, j - 1)
-                                assert m_step >= 1
-                                if 2 <= r_prime:
-                                    assert w < j * dm
-                                    assert w * (j - 1) * (r_prime - 1) + dm * w < j * dm * dm
-                                if d0 + 2 <= r_prime:
-                                    alpha = r_prime - 1 - d0
-                                    A = s_prime * (2 * j * dm - w)
-                                    B_j = s_prime * dm * (j * dm - w) - w * (j - 1) * (alpha * dm + beta)
-                                    C_j = w * (j - 1) * alpha
-                                    assert 9 * (j * C_j) <= 5 * m_step * A
-                                    assert C_j * U_gap < 3 * B_j
-                                checked_tuples += 1
-    assert checked_tuples > 0
+                            alpha = rp - 1 - d0
+                            beta = (M - t + 1 + d0) * d0
+                            Qa = alpha * dm + beta
+                            B0_num = lhs0_num - max(Q0, Qa) * D
+                            if B0_num <= 0:
+                                f_base += 1
+                            if S_num * j < D * alpha:
+                                f_tail += 1
+                            d_slide = M - t
+                            U_gap = ell - 1 - dm
+                            if 2 * S_num >= 3 * D:
+                                if D * dt * alpha * U_gap >= 3 * (d_slide + 1) * B0_num:
+                                    f_i3 += 1
+                            else:
+                                lhs_i3 = U_gap * ((6 * D * D - 4 * D * S_num) * alpha * alpha + 2 * D * S_num * alpha * (2 * dt + 3))
+                                rhs_i3 = 12 * S_num * (d_slide + 1) * B0_num
+                                if lhs_i3 >= rhs_i3:
+                                    f_i3 += 1
+    assert f_b1 == 0 and f_base == 0 and f_tail == 0 and f_i3 == 0 and checked_tuples > 0
 
-    # Crossing check: 11 * F(n) >= 13 * n - 11 vs (7/6)n and v1.0.0's (139/119)n
-    def q_max(n):
-        return (13 * n - 1) // 11
+    # 3C. 17-scale FastPoly cone checks (c = 43/4, S = 17)
+    S = 17
+    c_den = 4
+    C = lambda c: _p_const(c, 5)
+    V = lambda i: _p_var(i, 5)
 
-    assert q_max(66) == 77 and 6 * 77 == 462 == 7 * 66
-    assert q_max(67) == 79 and 6 * 79 == 474 > 469 == 7 * 67
-    for n in range(67, 2000):
-        lb = (13 * n - 11 + 10) // 11
-        assert lb == q_max(n)
-        assert 6 * lb > 7 * n
+    uB0, dtB0, e3B0, zpB0, _ = [V(i) for i in range(5)]
+    MB0 = _p_add(_p_add(_p_scale(20, uB0), _p_scale(86, dtB0)), _p_add(_p_scale(43, e3B0), _p_add(_p_scale(5, zpB0), C(63))))
+    dmB0 = _p_add(_p_add(_p_scale(3, uB0), _p_scale(86, dtB0)), _p_add(_p_scale(43, e3B0), _p_add(_p_scale(5, zpB0), C(46))))
+    wB0 = _p_add(MB0, dmB0)
+    tB0 = _p_add(_p_add(_p_scale(8, uB0), _p_scale(31, dtB0)), _p_add(_p_scale(24, e3B0), _p_add(_p_scale(2, zpB0), C(32))))
+    Mt2B0 = _p_add(_p_sub(MB0, tB0), C(2 * S))
+    r1B0_poly = _p_sub(_p_mul(Mt2B0, dmB0), _p_scale(S, wB0))
+    assert _neg_count(r1B0_poly) == 0 and min(r1B0_poly.values()) > 0
 
-    assert 119 * (13 * 72 - 11) <= 11 * 139 * 72
-    assert 119 * (13 * 73 - 11) > 11 * 139 * 73
-    for n in range(73, 2000):
-        lb = (13 * n - 11 + 10) // 11
-        assert 119 * lb > 139 * n
+    d0, v1, dt, e3, zp = [V(i) for i in range(5)]
+    kA = _p_add(_p_add(_p_scale(2 * c_den, d0), _p_scale(3 * c_den, v1)),
+                _p_add(_p_scale(6 * c_den, dt), _p_add(_p_scale(3 * c_den, e3), _p_add(zp, C(6 * c_den)))))
+    tA = _p_sub(_p_scale(2, kA), _p_scale(S, dt))
+    sA = _p_sub(_p_sub(_p_scale(3, kA), _p_scale(S, dt)), _p_scale(S, e3))
+    MA = _p_sub(_p_add(tA, sA), _p_scale(S, _p_add(d0, _p_add(v1, C(2)))))
+    dmA = _p_add(MA, _p_scale(S, d0))
+    wA = _p_add(dmA, MA)
+    MtA = _p_sub(MA, tA)
+    Mt1A = _p_add(MtA, C(S))
+    M0A = _p_add(Mt1A, _p_scale(S, d0))
+    YA = _p_add(M0A, C(S))
+    vA = _p_add(v1, C(1))
+    UA = _p_add(v1, C(1))
+    rAm1 = _p_add(d0, _p_add(v1, C(1)))
+    sMA = _p_add(sA, M0A)
+    dt3A = _p_add(_p_scale(2, dt), C(3))
+
+    remA = _p_eval(kA, (1, 1, 1, 1, 0)) % S
+    ptA = (1, 1, 1, 1, (S - remA) % S)
+    kkA, ttA, ssA = [_p_eval(x, ptA) // S for x in [kA, tA, sA]]
+    assert 2 * kkA - ptA[2] == ttA and 3 * kkA - ptA[2] - ptA[3] == ssA
+
+    def checkA_shifts(poly):
+        if _neg_count(poly) == 0:
+            return True
+        return all(_neg_count(_shift1(poly, i, d)) == 0 for i, d in [(0, 1), (1, 1), (2, 1), (3, 1), (4, 10)])
+
+    assert checkA_shifts(_p_sub(_p_mul(_p_add(MtA, C(2 * S)), dmA), _p_scale(S, wA)))
+
+    dcA, d0A = wA, _p_scale(S, wA)
+    sc1A, s0A = _p_scale(2, dmA), _p_scale(S, wA)
+    lcA, l0A = _p_mul(dmA, dmA), _p_scale(S, _p_mul(dmA, wA))
+    bqcA = _p_sub(lcA, _p_scale(S, _p_mul(dcA, rAm1)))
+    bq0A = _p_sub(l0A, _p_scale(S, _p_mul(d0A, rAm1)))
+
+    ga_t = _p_sub(_p_mul(tA, _p_mul(M0A, _p_mul(wA, _p_sub(tA, C(S))))), _p_mul(sA, _p_mul(dmA, _p_mul(tA, tA))))
+    D1tA = _p_sub(_p_mul(dcA, tA), d0A)
+    hs_ga_t = _p_sub(_p_scale(3, _p_mul(Mt1A, _p_mul(MA, ga_t))),
+                     _p_scale(S ** 3, _p_mul(tA, _p_mul(D1tA, _p_mul(dt, _p_mul(vA, UA))))))
+    assert checkA_shifts(ga_t) and checkA_shifts(hs_ga_t)
+
+    regA_cert_cnt = 0
+    for Zp, rden, jn, jd in [(_p_scale(2, M0A), sMA, _p_mul(tA, YA), sA),
+                             (sMA, sA, _p_mul(tA, sMA), _p_scale(2, sA))]:
+        Wn = _p_sub(_p_mul(tA, jd), jn)
+        Wn2 = _p_mul(Wn, Wn)
+        D1t, S1t = D1tA, _p_sub(_p_mul(sc1A, tA), s0A)
+        D1, S1 = _p_sub(_p_mul(dcA, jn), _p_mul(d0A, jd)), _p_sub(_p_mul(sc1A, jn), _p_mul(s0A, jd))
+        bq_t, bq_lo = _p_sub(_p_mul(bqcA, tA), bq0A), _p_sub(_p_mul(bqcA, jn), _p_mul(bq0A, jd))
+        assert checkA_shifts(bq_t) and checkA_shifts(bq_lo)
+        assert checkA_shifts(_p_sub(_p_mul(sA, S1t), _p_scale(S, _p_mul(D1t, vA))))
+        assert checkA_shifts(_p_sub(_p_mul(sA, S1), _p_scale(S, _p_mul(D1, vA))))
+        assert checkA_shifts(_p_sub(_p_scale(3, _p_mul(sA, _p_mul(Mt1A, bq_t))), _p_scale(S ** 3, _p_mul(D1t, _p_mul(dt, _p_mul(vA, UA))))))
+        assert checkA_shifts(_p_sub(_p_scale(3, _p_mul(sA, _p_mul(Mt1A, bq_lo))), _p_scale(S ** 3, _p_mul(D1, _p_mul(dt, _p_mul(vA, UA))))))
+
+        t_j_m2 = _p_sub(_p_add(_p_mul(tA, jd), jn), _p_scale(2 * S, jd))
+        lhs_q2q = _p_scale(S ** 3, _p_mul(UA, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(_p_mul(dcA, dcA), t_j_m2)),
+                                                                  _p_scale(2, _p_mul(jd, _p_mul(Zp, _p_mul(dcA, sc1A))))),
+                                                            _p_mul(vA, vA)),
+                                                      _p_scale(2, _p_mul(jd, _p_mul(rden, _p_mul(dt3A, _p_mul(vA, _p_mul(dcA, sc1A)))))))))
+        Q2q = _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(Mt1A, _p_mul(sc1A, bqcA))))), lhs_q2q)
+        lhs_loq = _p_scale(S ** 3, _p_mul(UA, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(jn, _p_mul(D1, D1))),
+                                                                  _p_scale(2, _p_mul(jd, _p_mul(D1, _p_mul(S1, Zp))))),
+                                                            _p_mul(vA, vA)),
+                                                      _p_scale(2, _p_mul(jd, _p_mul(D1, _p_mul(S1, _p_mul(dt3A, _p_mul(vA, rden)))))))))
+        fq_lo = _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(S1, _p_mul(Mt1A, bq_lo))))), lhs_loq)
+        lhstq = _p_scale(S ** 3, _p_mul(UA, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(tA, _p_mul(D1t, D1t))),
+                                                                _p_scale(2, _p_mul(D1t, _p_mul(S1t, Zp)))),
+                                                          _p_mul(vA, vA)),
+                                                    _p_scale(2, _p_mul(D1t, _p_mul(S1t, _p_mul(dt3A, _p_mul(vA, rden))))))))
+        jd3 = _p_mul(jd, _p_mul(jd, jd))
+        fq_t = _p_mul(jd3, _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(S1t, _p_mul(Mt1A, bq_t)))), lhstq))
+        assert checkA_shifts(fq_lo) and checkA_shifts(fq_t)
+        assert checkA_shifts(_p_sub(_p_scale(4, fq_lo), _p_mul(Q2q, Wn2)))
+        assert checkA_shifts(_p_sub(_p_scale(4, fq_t), _p_mul(Q2q, Wn2)))
+
+        la_c = _p_sub(_p_mul(jd, _p_mul(tA, _p_mul(M0A, wA))), _p_mul(sA, _p_mul(dmA, _p_add(_p_mul(tA, jd), jn))))
+        ld_c = _p_mul(wA, _p_sub(_p_add(_p_mul(tA, jd), jn), _p_scale(S, jd)))
+        lhs_q2a = _p_scale(S ** 3, _p_mul(sA, _p_mul(UA, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(ld_c, ld_c)),
+                                                                            _p_scale(2, _p_mul(jn, _p_mul(wA, _p_mul(jd, _p_mul(sc1A, Zp)))))),
+                                                                      _p_mul(vA, vA)),
+                                                                _p_scale(2, _p_mul(ld_c, _p_mul(jd, _p_mul(sc1A, _p_mul(dt3A, _p_mul(vA, rden))))))))))
+        Q2a = _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(sc1A, _p_mul(Mt1A, _p_mul(MA, la_c)))))), lhs_q2a)
+        gab = _p_sub(_p_mul(tA, _p_mul(M0A, _p_mul(wA, _p_mul(jd, _p_sub(jn, _p_scale(S, jd)))))), _p_mul(sA, _p_mul(dmA, _p_mul(jn, jn))))
+        assert checkA_shifts(gab)
+        assert checkA_shifts(_p_sub(_p_scale(3, _p_mul(Mt1A, _p_mul(MA, gab))),
+                                    _p_scale(S ** 3, _p_mul(jn, _p_mul(D1, _p_mul(dt, _p_mul(vA, UA)))))))
+        lhs_loa = _p_scale(S ** 3, _p_mul(sA, _p_mul(jn, _p_mul(UA, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(jn, _p_mul(D1, D1))),
+                                                                                      _p_scale(2, _p_mul(jd, _p_mul(D1, _p_mul(S1, Zp))))),
+                                                                                _p_mul(vA, vA)),
+                                                                          _p_scale(2, _p_mul(jd, _p_mul(D1, _p_mul(S1, _p_mul(dt3A, _p_mul(vA, rden)))))))))))
+        fa_lo = _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(S1, _p_mul(Mt1A, _p_mul(MA, gab)))))), lhs_loa)
+        lhsta = _p_scale(S ** 3, _p_mul(sA, _p_mul(UA, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(jd, _p_mul(_p_mul(tA, tA), _p_mul(D1t, D1t)))),
+                                                                         _p_scale(2, _p_mul(jn, _p_mul(D1t, _p_mul(S1t, Zp))))),
+                                                                    _p_mul(vA, vA)),
+                                                              _p_scale(2, _p_mul(jd, _p_mul(tA, _p_mul(D1t, _p_mul(S1t, _p_mul(dt3A, _p_mul(vA, rden)))))))))))
+        fa_t = _p_mul(jd3, _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(S1t, _p_mul(Mt1A, _p_mul(MA, ga_t)))))), lhsta))
+        assert checkA_shifts(fa_lo) and checkA_shifts(fa_t)
+        assert checkA_shifts(_p_sub(_p_scale(4, fa_lo), _p_mul(Q2a, Wn2)))
+        assert checkA_shifts(_p_sub(_p_scale(4, fa_t), _p_mul(Q2a, Wn2)))
+        regA_cert_cnt += 12
+
+    r1, u1, dtB, e3B, zpB = [V(i) for i in range(5)]
+    kB = _p_add(_p_add(_p_scale(3 * c_den, r1), _p_scale(c_den, u1)),
+                _p_add(_p_scale(6 * c_den, dtB), _p_add(_p_scale(3 * c_den, e3B), _p_add(zpB, C(7 * c_den)))))
+    tB = _p_sub(_p_scale(2, kB), _p_scale(S, dtB))
+    sB = _p_sub(_p_sub(_p_scale(3, kB), _p_scale(S, dtB)), _p_scale(S, e3B))
+    MB = _p_sub(_p_add(tB, sB), _p_scale(S, _p_add(r1, C(2))))
+    pB = _p_sub(_p_scale(3, MB), _p_scale(S, _p_add(u1, C(1))))
+    dmB = _p_sub(pB, _p_scale(2, MB))
+    MtB = _p_sub(MB, tB)
+    Mt1B = _p_add(MtB, C(S))
+    YB = _p_add(MtB, C(2 * S))
+    vB = _p_add(r1, C(1))
+    UB = _p_add(r1, _p_add(u1, C(2)))
+    sMB = _p_add(sB, Mt1B)
+    dt3B = _p_add(_p_scale(2, dtB), C(3))
+
+    def checkB_shifts(poly):
+        if _neg_count(poly) == 0:
+            return True
+        if not all(_neg_count(_shift1(poly, i, d)) == 0 for i, d in [(0, 2), (2, 1), (3, 1), (4, 6)]):
+            return False
+        if _neg_count(_shift1(poly, 1, 2)) != 0:
+            return False
+        if _neg_count(_shift1(_shift1(poly, 0, 1), 1, 1)) != 0:
+            return False
+        p1z = _restrict_zero(_restrict_zero(_restrict_zero(poly, 1), 2), 3)
+        if _neg_count(_shift1(p1z, 4, 11)) != 0:
+            return False
+        p01 = _restrict_zero(_restrict_zero(_restrict_zero(poly, 0), 2), 3)
+        if _neg_count(_shift1(p01, 4, 2)) != 0:
+            return False
+        return True
+
+    regB_cert_cnt = 0
+    for eps in [0, 1]:
+        b2B = _p_sub(MB, C(S * eps))
+        dp = _p_add(dmB, C(S * eps))
+        dm_m = _p_sub(dmB, C(S * eps))
+        qfac = _p_add(_p_mul(b2B, dp), _p_mul(dm_m, dm_m))
+        dc, d0B = _p_scale(4, b2B), _p_scale(4 * S, b2B)
+        sc1, s0B = _p_scale(4, dm_m), _p_scale(4 * S, b2B)
+        lc, l0B = qfac, _p_scale(4 * S, _p_mul(b2B, dmB))
+        bqc = _p_sub(lc, _p_scale(S, _p_mul(dc, vB)))
+        bq0 = _p_sub(l0B, _p_scale(S, _p_mul(d0B, vB)))
+        bac = _p_sub(_p_mul(sB, lc), _p_scale(S, _p_mul(dc, _p_mul(vB, dmB))))
+        ba0 = _p_sub(_p_mul(sB, l0B), _p_scale(S, _p_mul(d0B, _p_mul(vB, dmB))))
+
+        for br, Zp, rden, jn, jd in [("BrL", _p_scale(2, Mt1B), sMB, _p_mul(tB, YB), sB),
+                                     ("BrR", sMB, sB, _p_mul(tB, sMB), _p_scale(2, sB))]:
+            Wn = _p_sub(_p_mul(tB, jd), jn)
+            Wn2 = _p_mul(Wn, Wn)
+            D1t, S1t = _p_sub(_p_mul(dc, tB), d0B), _p_sub(_p_mul(sc1, tB), s0B)
+            D1, S1 = _p_sub(_p_mul(dc, jn), _p_mul(d0B, jd)), _p_sub(_p_mul(sc1, jn), _p_mul(s0B, jd))
+            bqt, bat = _p_sub(_p_mul(bqc, tB), bq0), _p_sub(_p_mul(bac, tB), ba0)
+            bq_lo, ba_lo = _p_sub(_p_mul(bqc, jn), _p_mul(bq0, jd)), _p_sub(_p_mul(bac, jn), _p_mul(ba0, jd))
+            assert checkB_shifts(bqt) and checkB_shifts(bat) and checkB_shifts(bq_lo) and checkB_shifts(ba_lo)
+            assert checkB_shifts(_p_sub(_p_mul(sB, S1t), _p_scale(S, _p_mul(D1t, vB))))
+            assert checkB_shifts(_p_sub(_p_mul(sB, S1), _p_scale(S, _p_mul(D1, vB))))
+            assert checkB_shifts(_p_sub(_p_scale(3, _p_mul(sB, _p_mul(Mt1B, bqt))), _p_scale(S ** 3, _p_mul(D1t, _p_mul(dtB, _p_mul(vB, UB))))))
+            assert checkB_shifts(_p_sub(_p_scale(3, _p_mul(Mt1B, bat)), _p_scale(S ** 3, _p_mul(D1t, _p_mul(dtB, _p_mul(vB, UB))))))
+            assert checkB_shifts(_p_sub(_p_scale(3, _p_mul(sB, _p_mul(Mt1B, bq_lo))), _p_scale(S ** 3, _p_mul(D1, _p_mul(dtB, _p_mul(vB, UB))))))
+            assert checkB_shifts(_p_sub(_p_scale(3, _p_mul(Mt1B, ba_lo)), _p_scale(S ** 3, _p_mul(D1, _p_mul(dtB, _p_mul(vB, UB))))))
+
+            t_j_m2 = _p_sub(_p_add(_p_mul(tB, jd), jn), _p_scale(2 * S, jd))
+            lhs_q2 = _p_scale(S ** 3, _p_mul(UB, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(_p_mul(dc, dc), t_j_m2)),
+                                                                      _p_scale(2, _p_mul(jd, _p_mul(Zp, _p_mul(dc, sc1))))),
+                                                                _p_mul(vB, vB)),
+                                                          _p_scale(2, _p_mul(jd, _p_mul(rden, _p_mul(dt3B, _p_mul(vB, _p_mul(dc, sc1)))))))))
+            Q2q = _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(Mt1B, _p_mul(sc1, bqc))))), lhs_q2)
+            Q2a = (_p_sub(_p_scale(12, _p_mul(sB, _p_mul(jd, _p_mul(Mt1B, _p_mul(sc1, bac))))), lhs_q2) if br == "BrR"
+                   else _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(Mt1B, _p_mul(sc1, bac))))), _p_mul(sB, lhs_q2)))
+            lhs_lo = _p_scale(S ** 3, _p_mul(UB, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(jn, _p_mul(D1, D1))),
+                                                                      _p_scale(2, _p_mul(jd, _p_mul(D1, _p_mul(S1, Zp))))),
+                                                                _p_mul(vB, vB)),
+                                                          _p_scale(2, _p_mul(jd, _p_mul(D1, _p_mul(S1, _p_mul(dt3B, _p_mul(vB, rden)))))))))
+            fq_lo = _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(S1, _p_mul(Mt1B, bq_lo))))), lhs_lo)
+            fa_lo = (_p_sub(_p_scale(12, _p_mul(sB, _p_mul(jd, _p_mul(S1, _p_mul(Mt1B, ba_lo))))), lhs_lo) if br == "BrR"
+                     else _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(jd, _p_mul(S1, _p_mul(Mt1B, ba_lo))))), _p_mul(sB, lhs_lo)))
+            lhst = _p_scale(S ** 3, _p_mul(UB, _p_add(_p_mul(_p_sub(_p_scale(6, _p_mul(tB, _p_mul(D1t, D1t))),
+                                                                    _p_scale(2, _p_mul(D1t, _p_mul(S1t, Zp)))),
+                                                              _p_mul(vB, vB)),
+                                                        _p_scale(2, _p_mul(D1t, _p_mul(S1t, _p_mul(dt3B, _p_mul(vB, rden))))))))
+            jd3 = _p_mul(jd, _p_mul(jd, jd))
+            fq_t = _p_mul(jd3, _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(S1t, _p_mul(Mt1B, bqt)))), lhst))
+            fa_t = (_p_mul(jd3, _p_sub(_p_scale(12, _p_mul(sB, _p_mul(S1t, _p_mul(Mt1B, bat)))), lhst)) if br == "BrR"
+                    else _p_mul(jd3, _p_sub(_p_scale(12, _p_mul(_p_mul(rden, rden), _p_mul(S1t, _p_mul(Mt1B, bat)))), _p_mul(sB, lhst))))
+            for poly in [fq_lo, fa_lo, fq_t, fa_t,
+                         _p_sub(_p_scale(4, fq_lo), _p_mul(Q2q, Wn2)),
+                         _p_sub(_p_scale(4, fa_lo), _p_mul(Q2a, Wn2)),
+                         _p_sub(_p_scale(4, fq_t), _p_mul(Q2q, Wn2)),
+                         _p_sub(_p_scale(4, fa_t), _p_mul(Q2a, Wn2))]:
+                assert checkB_shifts(poly)
+            regB_cert_cnt += 18
+
+    # 3D. Exact crossings: F(22)>=26, n>=56 > 7/6 n, n>=254 > 13/11 n, n>=1243 > 32/27 n, n>=2067 > 639/539 n
+    def lb_v5(n):
+        return (51 * n - 4) // 43
+
+    assert lb_v5(22) == 26 and (639 * 22 - 50) // 539 == 25
+    assert 6 * (51 * 55 - 46) <= 43 * 7 * 55 and 6 * (51 * 56 - 46) > 43 * 7 * 56
+    for n in range(56, 3000):
+        assert 6 * lb_v5(n) > 7 * n
+    for n in range(254, 3000):
+        assert 11 * lb_v5(n) > 13 * n
+    for n in range(1243, 3000):
+        assert 27 * lb_v5(n) > 32 * n
+    for n in range(2067, 3000):
+        assert 539 * lb_v5(n) > 639 * n
 
     print(
-        f"  -> Passed (22 polynomial certs, {checked_tuples} exhaustive case3_11k_bounds tuples, "
-        "n>=67 > 7/6 n, n>=73 > 139/119 n)."
+        f"  -> Passed ({unit_cases} Abel cases, {checked_tuples} discrete k=1..20 tuples, "
+        f"RegA={regA_cert_cnt + 3}/RegB={regB_cert_cnt + 1} FastPoly cones, "
+        "n=22 F>=26, n>=56 > 7/6 n, n>=254 > 13/11 n, n>=1243 > 32/27 n, n>=2067 > 639/539 n)."
     )
 
 

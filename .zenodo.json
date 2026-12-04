@@ -1,12 +1,12 @@
 {
-  "title": "Improving the Lower Bound on Erdős Problem #1182: F(n) >= (13/11)n - O(1) > (139/119)n > (7/6)n in Pure Lean 4",
+  "title": "Improving the Lower Bound on Erdős Problem #1182: 43*F(n) >= 51*n - 46 (c = 43/4) in Pure Lean 4",
   "upload_type": "software",
   "creators": [
     {
       "name": "Takeyama, Keito"
     }
   ],
-  "description": "A pure Lean 4 (v4.36.0) machine-checked proof (zero external imports, zero compiler warnings, zero sorry, zero native_decide, standard axioms [propext, Classical.choice, Quot.sound] only) proving erdos_1182_three_good, simple_three_good_of_11e_le (11 * e(G) <= 13 * n - 1), erdos_1182_lower_bound (11 * F(n) >= 13 * n - 11 for all n >= 4), erdos_1182_beats_seven_sixths (6 * F(n) > 7 * n for all n >= 67), and erdos_1182_beats_previous_record (119 * F(n) > 139 * n for all n >= 73), strictly improving on v1.0.0 (139/119)n, Kataria (2026) (7/6)n, and Burr-Erdos-Faudree-Rousseau-Schelp (1980) (17/15)n via sliding-window degree-2 exponential amplification. Note: Brandt's conjectured full lower bound 2n < F(n) remains OPEN.",
+  "description": "A pure Lean 4 (v4.36.0) machine-checked proof (zero external imports, zero compiler warnings, zero sorry, zero native_decide, standard axioms [propext, Classical.choice, Quot.sound] only) proving erdos_1182_three_good, simple_three_good_of_43e_le (43 * e(G) <= 51 * n - 4), erdos_1182_lower_bound (43 * F(n) >= 51 * n - 46 for all n >= 4, asymptotic slope 51/43 ≈ 1.18605), erdos_1182_beats_seven_sixths (6 * F(n) > 7 * n for all n >= 56), erdos_1182_beats_v2_record (11 * F(n) > 13 * n for all n >= 254), erdos_1182_beats_v3_record (27 * F(n) > 32 * n for all n >= 1243), erdos_1182_beats_v4_record (539 * F(n) > 639 * n for all n >= 2067), and erdos_1182_beats_v4_at_22 (F(22) >= 26), via degree-capped prefix-spread Konig bounds, 17-scale FastPoly certificates, and discrete Abel A_+ Gronwall amplification. Note: Brandt's conjectured full lower bound 2n < F(n) remains OPEN.",
   "keywords": [
     "Erdos Problem 1182",
     "Ramsey goodness",
