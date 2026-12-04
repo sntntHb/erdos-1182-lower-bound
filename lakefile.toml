@@ -1,0 +1,14 @@
+name = "erdos-1182-lower-bound"
+version = "2.0.0"
+defaultTargets = ["Erdos1182LowerBound", "Challenge", "Solution"]
+
+[[lean_lib]]
+name = "Erdos1182LowerBound"
+
+[[lean_lib]]
+name = "Challenge"
+roots = ["Challenge"]
+
+[[lean_lib]]
+name = "Solution"
+roots = ["Solution"]

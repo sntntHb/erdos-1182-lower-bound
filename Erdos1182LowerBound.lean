@@ -1,3 +1,5 @@
+module
+
 /-!
 # Erdős Problem #1182 (v2.0.0): Unconditional World-Record Lower Bound `F(n) ≥ (13/11) n - O(1) > (7/6) n`
 
@@ -11,6 +13,8 @@ In particular `11 * F(n) ≥ 13 * n - 11` for all `n ≥ 4`, `6 * F(n) > 7 * n` 
 and `119 * F(n) > 139 * n` for all `n ≥ 73` (strictly beating our v1.0.0 record).
 Note: Brandt's conjectured full lower bound `2n < F(n)` remains OPEN.
 -/
+
+@[expose] public section
 
 namespace Erdos1182LowerBound
 
@@ -8010,3 +8014,5 @@ theorem erdos_1182_beats_previous_record (n : Nat) (hn : 73 ≤ n) :
   omega
 
 end Erdos1182LowerBound
+
+end

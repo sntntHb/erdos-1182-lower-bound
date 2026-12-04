@@ -1,0 +1,127 @@
+version: "v0.4"
+
+project:
+  name: "Unconditional Lower Bound F(n) >= (13/11)n - O(1) for Erdos Problem #1182"
+  description: >-
+    A pure Lean 4 (v4.36.0) formalization with zero external imports proving
+    that every connected n-vertex simple graph G (n >= 4) with 11 * e(G) <= 13 * n - 1
+    is 3-good (erdos_1182_three_good), establishing the unconditional lower bound
+    11 * F(n) >= 13 * n - 11 for all n >= 4 (erdos_1182_lower_bound) and
+    6 * F(n) > 7 * n for all n >= 67 (erdos_1182_beats_seven_sixths). This strictly
+    improves on the earlier (139/119)n, (7/6)n, and (17/15)n lower bounds via
+    sliding-window degree-2 exponential amplification. Brandt's full lower-bound
+    conjecture 2n < F(n) remains open.
+  authors:
+    - "Keito Takeyama"
+  license: "MIT"
+  responsible_maintainers:
+    - "Keito Takeyama"
+
+classification:
+  arxiv:
+    - "math.CO"
+  msc2020:
+    - "05C55"
+    - "05C35"
+    - "05D10"
+
+sources:
+  - title: "Unconditional lower bound F(n) >= (13/11)n - O(1) for 3-good connected graphs (Erdos Problem #1182, v2.0.0)"
+    type: "original-proof"
+    relationship: "other"
+    note: >-
+      First presentation of the 13/11 linear coefficient via sliding-window
+      degree-2 exponential amplification; improves on v1.0.0 (139/119, Zenodo
+      DOI 10.5281/zenodo.24733974), Kataria (2026) (7/6), and
+      Burr-Erdos-Faudree-Rousseau-Schelp (1980) (17/15).
+  - title: "Erdos Problem #1182"
+    type: "web discussion"
+    location: "https://www.erdosproblems.com/1182"
+    relationship: "background"
+    contributors:
+      - name: "Thomas Bloom"
+        role: "editor"
+      - name: "Stephan Brandt"
+        role: "problem-proposer"
+  - title: "Ramsey-minimal graphs for multiple copies / Ramsey goodness of sparse graphs (17/15 bound)"
+    authors:
+      - "Stefan A. Burr"
+      - "Paul Erdos"
+      - "Ralph J. Faudree"
+      - "Cecil C. Rousseau"
+      - "Richard H. Schelp"
+    type: "paper"
+    relationship: "background"
+    note: "Established the 17/15 lower bound for 3-good graphs (1980)."
+  - title: "Lower bound (7/6)n for Erdos Problem #1182"
+    authors:
+      - "Pravar Kataria"
+    type: "web discussion"
+    location: "https://www.erdosproblems.com/1182"
+    relationship: "background"
+    note: >-
+      Prior (7/6)n lower bound referenced on erdosproblems.com/1182 (2026);
+      unarchived forum/note attribution disclosed as such.
+
+related_formalizations:
+  - id: "https://github.com/sntntHb/erdos-1182-upper-bound"
+    relationship: "other"
+    note: "Companion upper-bound formalization proving F(n) < (11/2)n."
+  - id: "https://doi.org/10.5281/zenodo.24733974"
+    relationship: "supersedes"
+    note: "v1.0.0 formalization of the weaker 139n/119 lower bound in this same repository."
+
+status:
+  scope: >-
+    Proves erdos_1182_three_good (11 * e(G) <= 13 * n - 1 implies G is 3-good for n >= 4),
+    erdos_1182_lower_bound (11 * F(n) >= 13 * n - 11 for n >= 4), and
+    erdos_1182_beats_seven_sixths (6 * F(n) > 7 * n for n >= 67). Brandt's full
+    conjecture 2n < F(n) remains open and is not proved.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "Gemini"
+      framework: "Google Antigravity"
+      tool_setup: "AI-assisted proof development, Lean 4 formalization, and verification scripts."
+      notes: "Pure Lean 4.36.0 kernel verification with zero sorry and zero external imports."
+  notes: "Human-directed mathematical proof search and Lean 4 formalization assisted by AI agent tooling."
+
+fidelity:
+  divergences: "Proves F(n) >= (13/11)n - O(1) rather than Brandt's full open conjecture F(n) > 2n."
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Keito Takeyama"
+  notes: >-
+    Statement audit and verification performed via audit_lean.py (forbidden-token scan,
+    zero-warning Lean 4.36.0 compile, Lean.collectAxioms) and verify_all.py.
+
+alignment:
+  namespace: "Erdos1182LowerBound"
+  statements:
+    - source: "Erdos Problem #1182 lower bound"
+      lean: "Erdos1182LowerBound.erdos_1182_three_good"
+      module: "Erdos1182LowerBound"
+      status: "proved"
+      note: "Connected n-vertex simple graphs (n >= 4) with 11 * e(G) <= 13 * n - 1 are 3-good."
+    - source: "Erdos Problem #1182 lower bound"
+      lean: "Erdos1182LowerBound.erdos_1182_lower_bound"
+      module: "Erdos1182LowerBound"
+      status: "proved"
+      note: "11 * F(n) >= 13 * n - 11 for all n >= 4."
+    - source: "Improvement over (7/6)n"
+      lean: "Erdos1182LowerBound.erdos_1182_beats_seven_sixths"
+      module: "Erdos1182LowerBound"
+      status: "proved"
+      note: "6 * F(n) > 7 * n for all n >= 67."
+
+acknowledgements: "Lean 4.36.0 core, audit_lean.py, verify_all.py, and AI assistance via Google Antigravity."

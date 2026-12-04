@@ -121,6 +121,14 @@ open Lean in
     finally:
         audit_path.unlink(missing_ok=True)
         olean_path.unlink(missing_ok=True)
+        for extra in root.glob("Erdos1182LowerBound.olean.*"):
+            extra.unlink(missing_ok=True)
+        for extra in root.glob("Erdos1182LowerBound.ilean"):
+            extra.unlink(missing_ok=True)
+        for extra in root.glob("Erdos1182LowerBound.trace"):
+            extra.unlink(missing_ok=True)
+        for extra in root.glob("Erdos1182LowerBound.ir*"):
+            extra.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

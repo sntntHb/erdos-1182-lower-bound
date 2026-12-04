@@ -1,0 +1,11 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Erdos1182LowerBound.erdos_1182_three_good",
+    "Erdos1182LowerBound.erdos_1182_lower_bound",
+    "Erdos1182LowerBound.erdos_1182_beats_seven_sixths"
+  ],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}

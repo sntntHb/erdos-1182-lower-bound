@@ -1,5 +1,9 @@
 *.olean
+*.olean.*
 *.ilean
+*.trace
+*.ir
+*.ir.sig
 *.c
 *.o
 __pycache__/
