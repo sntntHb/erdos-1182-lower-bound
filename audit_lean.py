@@ -8,6 +8,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def resolve_lean_cmd() -> list[str]:
@@ -18,13 +19,36 @@ def resolve_lean_cmd() -> list[str]:
     raise SystemExit("Neither elan nor lean found on PATH")
 
 
+# Compile order (each file may only import the earlier ones).
+MODULES = [
+    "Erdos1182LowerBound/Part1.lean",
+    "Erdos1182LowerBound/Part2.lean",
+    "Erdos1182LowerBound.lean",
+]
+MAX_LINES = 10_000
+INTERNAL_IMPORT = re.compile(
+    r"^public import Erdos1182LowerBound\.Part[12][ \t]*$", re.MULTILINE
+)
+
+
 def main() -> None:
     root = pathlib.Path(__file__).resolve().parent
-    src_path = root / "Erdos1182LowerBound.lean"
-    if not src_path.exists():
-        raise SystemExit(f"Missing {src_path}")
+    srcs = []
+    for rel in MODULES:
+        src_path = root / rel
+        if not src_path.exists():
+            raise SystemExit(f"Missing {src_path}")
+        srcs.append((rel, src_path, src_path.read_text(encoding="utf-8")))
+    for rel, _, text in srcs:
+        n_lines = len(text.splitlines())
+        if n_lines > MAX_LINES:
+            raise SystemExit(f"{rel} has {n_lines} lines (max {MAX_LINES})")
+    for rel, _, text in srcs:
+        _scan(rel, INTERNAL_IMPORT.sub(" ", text))
+    _build_and_audit(root, srcs)
 
-    src = src_path.read_text(encoding="utf-8")
+
+def _scan(rel: str, src: str) -> None:
     clean = re.sub(r"/-[\s\S]*?-/", " ", re.sub(r"--.*", " ", src))
     forbidden = [
         "sorry",
@@ -41,25 +65,40 @@ def main() -> None:
     ]
     for tok in forbidden:
         if re.search(rf"(?<![A-Za-z0-9_]){re.escape(tok)}(?![A-Za-z0-9_])", clean):
-            raise SystemExit(f"Forbidden token detected: {tok}")
+            raise SystemExit(f"Forbidden token detected in {rel}: {tok}")
     if re.search(r"(?<![A-Za-z0-9_])import(?![A-Za-z0-9_])", clean):
-        raise SystemExit("Unexpected external import in Erdos1182LowerBound.lean")
+        raise SystemExit(f"Unexpected external import in {rel}")
 
+
+def _build_and_audit(root: pathlib.Path, srcs) -> None:
     lean_cmd = resolve_lean_cmd()
-    olean_path = root / "Erdos1182LowerBound.olean"
-    audit_path = root / "AuditTmp.lean"
+    build = pathlib.Path(tempfile.mkdtemp(prefix="lean_audit_"))
+    audit_path = build / "AuditTmp.lean"
+    env = dict(os.environ)
+    env["LEAN_PATH"] = str(build)
 
-    r1 = subprocess.run(
-        [*lean_cmd, f"--root={root}", "-o", str(olean_path), str(src_path)],
-        cwd=root,
-        capture_output=True,
-        text=True,
-    )
-    out = (r1.stdout or "") + (r1.stderr or "")
-    if r1.returncode != 0 or out.strip():
-        raise SystemExit(
-            f"Compile failed or emitted warnings (rc={r1.returncode}):\n{out}"
-        )
+    try:
+        for rel, src_path, _ in srcs:
+            olean = build / pathlib.Path(rel).with_suffix(".olean")
+            olean.parent.mkdir(parents=True, exist_ok=True)
+            r1 = subprocess.run(
+                [*lean_cmd, f"--root={root}", "-o", str(olean), str(src_path)],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            out = (r1.stdout or "") + (r1.stderr or "")
+            if r1.returncode != 0 or out.strip():
+                raise SystemExit(
+                    f"Compile of {rel} failed or emitted warnings (rc={r1.returncode}):\n{out}"
+                )
+        _audit(root, lean_cmd, env, audit_path)
+    finally:
+        shutil.rmtree(build, ignore_errors=True)
+
+
+def _audit(root, lean_cmd, env, audit_path) -> None:
 
     nonce = secrets.token_hex(16)
     required_theorems = [
@@ -102,9 +141,7 @@ open Lean in
   IO.println s!"AXIOM_AUDIT_OK {nonce} decls={{cnt}}"
 """
     audit_path.write_text(audit, encoding="utf-8")
-    try:
-        env = dict(os.environ)
-        env["LEAN_PATH"] = str(root)
+    if True:
         r2 = subprocess.run(
             [*lean_cmd, str(audit_path)],
             cwd=root,
@@ -119,17 +156,6 @@ open Lean in
             print(r2.stderr.strip(), file=sys.stderr)
         if r2.returncode != 0 or f"AXIOM_AUDIT_OK {nonce}" not in r2.stdout:
             raise SystemExit(f"Axiom audit failed (rc={r2.returncode})")
-    finally:
-        audit_path.unlink(missing_ok=True)
-        olean_path.unlink(missing_ok=True)
-        for extra in root.glob("Erdos1182LowerBound.olean.*"):
-            extra.unlink(missing_ok=True)
-        for extra in root.glob("Erdos1182LowerBound.ilean"):
-            extra.unlink(missing_ok=True)
-        for extra in root.glob("Erdos1182LowerBound.trace"):
-            extra.unlink(missing_ok=True)
-        for extra in root.glob("Erdos1182LowerBound.ir*"):
-            extra.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
